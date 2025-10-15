@@ -4,7 +4,7 @@
     android:viewportWidth="120"
     android:viewportHeight="120">
 
-    <!-- Star shape with path for animation -->
+    <!-- Woven star shape with path for animation -->
     <path
         android:name="star"
         android:pathData="M 60,20 L 70,50 L 100,55 L 75,75 L 82,105 L 60,88 L 38,105 L 45,75 L 20,55 L 50,50 Z"

@@ -3,7 +3,7 @@
     <color name="ic_launcher_background">#1C2230</color>
 
     <!-- Vesper Splash Screen Colors -->
-    <color name="vesper_background">#1a2131</color>
-    <color name="vesper_text">#ccc0e1</color>
+    <color name="vesper_background">#1C2230</color>
+    <color name="vesper_text">#C6BEDF</color>
     <color name="vesper_subtitle">#8a8a9e</color>
 </resources>

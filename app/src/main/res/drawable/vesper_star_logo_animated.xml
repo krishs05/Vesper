@@ -8,7 +8,7 @@
             android:viewportWidth="120"
             android:viewportHeight="120">
 
-            <!-- Star shape with trimPath for drawing animation -->
+            <!-- Woven star shape with trimPath for drawing animation -->
             <path
                 android:name="star_path"
                 android:pathData="M 60,20 L 70,50 L 100,55 L 75,75 L 82,105 L 60,88 L 38,105 L 45,75 L 20,55 L 50,50 Z"
@@ -52,11 +52,11 @@
                     android:valueType="floatType"/>
                 <!-- Fade in fill -->
                 <objectAnimator
-                    android:propertyName="fillColor"
+                    android:propertyName="fillAlpha"
                     android:duration="400"
-                    android:valueFrom="@color/vesper_text"
-                    android:valueTo="@color/vesper_text"
-                    android:valueType="colorType"/>
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType"/>
             </set>
         </aapt:attr>
     </target>
