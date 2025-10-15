@@ -1,24 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.AIAssistant" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.AIAssistant" parent="Theme.Material3.DayNight.NoActionBar" />
 
-    <!-- Vesper Splash Screen Theme - Full-screen with edge-to-edge -->
-    <style name="Theme.Vesper.Splash" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/vesper_background</item>
-        <item name="android:statusBarColor">@color/vesper_background</item>
-        <item name="android:navigationBarColor">@color/vesper_background</item>
-        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:windowTranslucentStatus">false</item>
-        <item name="android:windowTranslucentNavigation">false</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowFullscreen">false</item>
-        <item name="android:fitsSystemWindows">false</item>
-    </style>
-
-    <!-- MainActivity theme - uses Android 12+ SplashScreen API fallback -->
-    <style name="Theme.Vesper.MainActivity" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/vesper_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/vesper_star_logo_animated</item>
+    <style name="Theme.Vesper.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
         <item name="postSplashScreenTheme">@style/Theme.AIAssistant</item>
     </style>
 </resources>

@@ -10,17 +10,13 @@ import com.assistant.data.worker.DataIndexWorker
 import com.assistant.domain.repository.ConversationRepository
 import com.assistant.domain.usecase.SpeakTextUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * ViewModel for settings screen
- */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val conversationRepository: ConversationRepository,
@@ -29,42 +25,39 @@ class SettingsViewModel @Inject constructor(
     private val settingsDataStore: SettingsDataStore
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SettingsState())
-    val state: StateFlow<SettingsState> = _state.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            combine(
-                settingsDataStore.getSpeechRate(),
-                settingsDataStore.getTemperature(),
-                settingsDataStore.getAutoSpeak(),
-                settingsDataStore.getEnableCalendar(),
-                settingsDataStore.getEnableContacts(),
-                settingsDataStore.getEnableNotes(),
-                settingsDataStore.getConversationHistorySize()
-            ) { values ->
-                val speechRate = values[0] as Float
-                val temperature = values[1] as Float
-                val autoSpeak = values[2] as Boolean
-                val enableCalendar = values[3] as Boolean
-                val enableContacts = values[4] as Boolean
-                val enableNotes = values[5] as Boolean
-                val conversationHistorySize = values[6] as Int
-
-                SettingsState(
-                    speechRate = speechRate,
-                    temperature = temperature,
-                    autoSpeak = autoSpeak,
-                    enableCalendar = enableCalendar,
-                    enableContacts = enableContacts,
-                    enableNotes = enableNotes,
-                    conversationHistorySize = conversationHistorySize
-                )
-            }.collect {
-                _state.value = it
-            }
-        }
+    private val part1Flow = combine(
+        settingsDataStore.getSpeechRate(),
+        settingsDataStore.getTemperature(),
+        settingsDataStore.getAutoSpeak(),
+        settingsDataStore.getEnableCalendar(),
+        settingsDataStore.getEnableContacts(),
+    ) { rate, temp, auto, cal, con ->
+        Part1(rate, temp, auto, cal, con)
     }
+
+    private val part2Flow = combine(
+        settingsDataStore.getEnableNotes(),
+        settingsDataStore.getConversationHistorySize()
+    ) { notes, history ->
+        Part2(notes, history)
+    }
+
+    val state: StateFlow<SettingsState> = combine(part1Flow, part2Flow) { p1, p2 ->
+        SettingsState(
+            isLoading = false, // Data has been loaded
+            speechRate = p1.speechRate,
+            temperature = p1.temperature,
+            autoSpeak = p1.autoSpeak,
+            enableCalendar = p1.enableCalendar,
+            enableContacts = p1.enableContacts,
+            enableNotes = p2.enableNotes,
+            conversationHistorySize = p2.conversationHistorySize
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SettingsState() // isLoading is true by default
+    )
 
     fun updateSpeechRate(rate: Float) {
         viewModelScope.launch {
@@ -87,25 +80,25 @@ class SettingsViewModel @Inject constructor(
 
     fun toggleAutoSpeak() {
         viewModelScope.launch {
-            settingsDataStore.setAutoSpeak(!_state.value.autoSpeak)
+            settingsDataStore.setAutoSpeak(!state.value.autoSpeak)
         }
     }
 
     fun toggleCalendar() {
         viewModelScope.launch {
-            settingsDataStore.setEnableCalendar(!_state.value.enableCalendar)
+            settingsDataStore.setEnableCalendar(!state.value.enableCalendar)
         }
     }
 
     fun toggleContacts() {
         viewModelScope.launch {
-            settingsDataStore.setEnableContacts(!_state.value.enableContacts)
+            settingsDataStore.setEnableContacts(!state.value.enableContacts)
         }
     }
 
     fun toggleNotes() {
         viewModelScope.launch {
-            settingsDataStore.setEnableNotes(!_state.value.enableNotes)
+            settingsDataStore.setEnableNotes(!state.value.enableNotes)
         }
     }
 
@@ -125,6 +118,7 @@ class SettingsViewModel @Inject constructor(
 }
 
 data class SettingsState(
+    val isLoading: Boolean = true,
     val speechRate: Float = 1.0f,
     val temperature: Float = 0.7f,
     val autoSpeak: Boolean = true,
@@ -132,4 +126,17 @@ data class SettingsState(
     val enableContacts: Boolean = true,
     val enableNotes: Boolean = true,
     val conversationHistorySize: Int = 10
+)
+
+private data class Part1(
+    val speechRate: Float,
+    val temperature: Float,
+    val autoSpeak: Boolean,
+    val enableCalendar: Boolean,
+    val enableContacts: Boolean
+)
+
+private data class Part2(
+    val enableNotes: Boolean,
+    val conversationHistorySize: Int
 )
