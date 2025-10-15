@@ -8,42 +8,87 @@
             android:viewportWidth="120"
             android:viewportHeight="120">
 
-            <!-- Star shape with trimPath for drawing animation -->
-            <path
-                android:name="star_path"
-                android:pathData="M 60,20 L 70,50 L 100,55 L 75,75 L 82,105 L 60,88 L 38,105 L 45,75 L 20,55 L 50,50 Z"
-                android:strokeColor="@color/vesper_text"
-                android:strokeWidth="3"
-                android:strokeLineCap="round"
-                android:strokeLineJoin="round"
-                android:fillColor="#00000000"
-                android:trimPathStart="0"
-                android:trimPathEnd="0"
-                android:trimPathOffset="0"/>
+            <!-- Animated woven star outline that draws then fills -->
+            <group android:name="star_group">
+                <!-- Main star outer outline for drawing animation -->
+                <path
+                    android:name="star_outline"
+                    android:pathData="M60,20 L64.7,47 L91,50 L70,68 L75.5,95 L60,80 L44.5,95 L50,68 L29,50 L55.3,47 Z"
+                    android:strokeColor="#C6BEDF"
+                    android:strokeWidth="2.5"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round"
+                    android:fillColor="#C6BEDF"
+                    android:fillAlpha="0"
+                    android:trimPathStart="0"
+                    android:trimPathEnd="0"
+                    android:trimPathOffset="0"/>
+                
+                <!-- Inner woven elements (filled after animation) -->
+                <path
+                    android:name="star_inner"
+                    android:fillColor="#CBC3DF"
+                    android:fillAlpha="0"
+                    android:pathData="M60,39 L66.7,55.6 L80,57.8 L70,68.9 L72.2,83.3 L60,74.4 L47.8,83.3 L50,68.9 L40,57.8 L53.3,55.6 Z" />
+                
+                <!-- Woven layers (filled after animation) -->
+                <path
+                    android:name="weave_1"
+                    android:fillColor="#CDC4DF"
+                    android:fillAlpha="0"
+                    android:pathData="M54.5,47 L60,53.3 L65.5,47 L67.8,55.6 L60,60 L52.2,55.6 Z" />
+                
+                <path
+                    android:name="weave_2"
+                    android:fillColor="#C6BDE2"
+                    android:fillAlpha="0"
+                    android:pathData="M60,55.6 L65.5,62.2 L67.8,71.1 L60,66.7 L52.2,71.1 L54.5,62.2 Z" />
+                
+                <path
+                    android:name="weave_3"
+                    android:fillColor="#C4BCE0"
+                    android:fillAlpha="0"
+                    android:pathData="M66.7,57.8 L75.6,60 L71.1,66.7 L66.7,64.4 Z" />
+                
+                <path
+                    android:name="weave_4"
+                    android:fillColor="#C8C1DD"
+                    android:fillAlpha="0"
+                    android:pathData="M53.3,57.8 L44.4,60 L48.9,66.7 L53.3,64.4 Z" />
+                
+                <path
+                    android:name="weave_5"
+                    android:fillColor="#C1B9E0"
+                    android:fillAlpha="0"
+                    android:pathData="M60,71.1 L55.6,80 L60,77.8 L64.4,80 Z" />
+                
+                <path
+                    android:name="weave_detail"
+                    android:fillColor="#C6BEDF"
+                    android:fillAlpha="0"
+                    android:pathData="M60,50 L63.3,57.8 L60,62.2 L56.7,57.8 Z" />
+            </group>
         </vector>
     </aapt:attr>
 
     <!-- Trim path animation - draws the star outline -->
-    <target android:name="star_path">
+    <target android:name="star_outline">
         <aapt:attr name="android:animation">
-            <set android:ordering="sequentially">
-                <!-- Draw the star path from 0 to 1 -->
-                <objectAnimator
-                    android:propertyName="trimPathEnd"
-                    android:duration="1600"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
-            </set>
+            <objectAnimator
+                android:propertyName="trimPathEnd"
+                android:duration="1600"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:valueType="floatType"/>
         </aapt:attr>
     </target>
 
-    <!-- Fill animation - appears after path is drawn -->
-    <target android:name="star_path">
+    <!-- Fill animation for main outline - appears after path is drawn -->
+    <target android:name="star_outline">
         <aapt:attr name="android:animation">
             <set android:ordering="sequentially">
-                <!-- Wait for path animation -->
+                <!-- Wait for path drawing -->
                 <objectAnimator
                     android:propertyName="fillAlpha"
                     android:duration="1600"
@@ -52,12 +97,156 @@
                     android:valueType="floatType"/>
                 <!-- Fade in fill -->
                 <objectAnimator
-                    android:propertyName="fillColor"
+                    android:propertyName="fillAlpha"
                     android:duration="400"
-                    android:valueFrom="@color/vesper_text"
-                    android:valueTo="@color/vesper_text"
-                    android:valueType="colorType"/>
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:valueType="floatType"/>
             </set>
         </aapt:attr>
     </target>
+
+    <!-- Fill animation for inner woven elements -->
+    <target android:name="star_inner">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="1600"
+                    android:valueFrom="0"
+                    android:valueTo="0"
+                    android:valueType="floatType"/>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:valueType="floatType"/>
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Fill animations for all weave layers -->
+    <target android:name="weave_1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="1600"
+                    android:valueFrom="0"
+                    android:valueTo="0"
+                    android:valueType="floatType"/>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:valueType="floatType"/>
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="weave_2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="1600"
+                    android:valueFrom="0"
+                    android:valueTo="0"
+                    android:valueType="floatType"/>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:valueType="floatType"/>
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="weave_3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="1600"
+                    android:valueFrom="0"
+                    android:valueTo="0"
+                    android:valueType="floatType"/>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:valueType="floatType"/>
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="weave_4">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="1600"
+                    android:valueFrom="0"
+                    android:valueTo="0"
+                    android:valueType="floatType"/>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:valueType="floatType"/>
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="weave_5">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="1600"
+                    android:valueFrom="0"
+                    android:valueTo="0"
+                    android:valueType="floatType"/>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:valueType="floatType"/>
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="weave_detail">
+        <aapt:attr name="android:animation">
+            <set android:ordering="sequentially">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="1600"
+                    android:valueFrom="0"
+                    android:valueTo="0"
+                    android:valueType="floatType"/>
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:duration="400"
+                    android:valueFrom="0"
+                    android:valueTo="0.7"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:valueType="floatType"/>
+            </set>
+        </aapt:attr>
+    </target>
+
 </animated-vector>
