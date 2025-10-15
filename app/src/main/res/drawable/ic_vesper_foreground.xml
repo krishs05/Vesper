@@ -4,34 +4,48 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
   
-  <!-- Main star - top point -->
+  <!-- Woven 5-pointed star design in lavender -->
+  <!-- Center of the star is at 54, 54 -->
+  
+  <!-- Main star outer points -->
   <path
       android:fillColor="#C6BEDF"
-      android:pathData="M54,15 L60,30 L75,30 L65,40 L70,55 L54,45 L38,55 L43,40 L33,30 L48,30 Z" />
+      android:pathData="M54,18 L58.5,42 L82,45 L63,61 L68,85 L54,72 L40,85 L45,61 L26,45 L49.5,42 Z" />
   
-  <!-- Star - right point -->
+  <!-- Inner woven elements - creates the woven/interlaced effect -->
   <path
-      android:fillColor="#C1B9E0"
-      android:pathData="M80,25 L90,40 L85,55 L95,50 L100,65 L90,60 L85,75 L80,60 L70,65 L75,50 L85,55 Z" />
+      android:fillColor="#CBC3DF"
+      android:pathData="M54,35 L60,50 L72,52 L63,62 L65,75 L54,67 L43,75 L45,62 L36,52 L48,50 Z" />
   
-  <!-- Star - bottom point -->
+  <!-- Woven layer 1 - upper left to lower right weave -->
+  <path
+      android:fillColor="#CDC4DF"
+      android:pathData="M49,42 L54,48 L59,42 L61,50 L54,54 L47,50 Z" />
+  
+  <!-- Woven layer 2 - upper right to lower left weave -->
+  <path
+      android:fillColor="#C6BDE2"
+      android:pathData="M54,50 L59,56 L61,64 L54,60 L47,64 L49,56 Z" />
+  
+  <!-- Woven layer 3 - right side accent -->
   <path
       android:fillColor="#C4BCE0"
-      android:pathData="M54,70 L60,85 L75,85 L65,95 L70,110 L54,100 L38,110 L43,95 L33,85 L48,85 Z" />
+      android:pathData="M60,52 L68,54 L64,60 L60,58 Z" />
   
-  <!-- Star - left point -->
-  <path
-      android:fillColor="#C2BADF"
-      android:pathData="M28,25 L38,40 L33,55 L43,50 L48,65 L38,60 L33,75 L28,60 L18,65 L23,50 L33,55 Z" />
-  
-  <!-- Center woven star -->
-  <path
-      android:fillColor="#C6BEDF"
-      android:pathData="M54,40 L60,50 L70,50 L65,60 L70,70 L54,60 L38,70 L43,60 L33,50 L48,50 Z" />
-  
-  <!-- Additional woven elements -->
+  <!-- Woven layer 4 - left side accent -->
   <path
       android:fillColor="#C8C1DD"
-      android:pathData="M54,40 L48,50 L38,50 L43,40 L38,30 L54,40 L70,30 L65,40 L75,50 L60,50 Z" />
+      android:pathData="M48,52 L40,54 L44,60 L48,58 Z" />
+  
+  <!-- Woven layer 5 - bottom accent -->
+  <path
+      android:fillColor="#C1B9E0"
+      android:pathData="M54,64 L50,72 L54,70 L58,72 Z" />
+  
+  <!-- Additional weave detail for depth -->
+  <path
+      android:fillColor="#C6BEDF"
+      android:fillAlpha="0.7"
+      android:pathData="M54,45 L57,52 L54,56 L51,52 Z" />
 
 </vector>

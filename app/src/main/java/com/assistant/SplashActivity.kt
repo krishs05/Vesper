@@ -94,7 +94,7 @@ class SplashActivity : ComponentActivity() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF1a2131)),
+                .background(Color(0xFF1C2230)),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -116,7 +116,7 @@ class SplashActivity : ComponentActivity() {
                     fontSize = 48.sp,
                     fontWeight = FontWeight.Normal,
                     fontStyle = FontStyle.Italic,
-                    color = Color(0xFFccc0e1),
+                    color = Color(0xFFC6BEDF),
                     modifier = Modifier.alpha(titleAlpha)
                 )
 
