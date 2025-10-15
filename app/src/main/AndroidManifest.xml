@@ -31,17 +31,26 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.AIAssistant"
         tools:targetApi="31">
-        
+
+        <!-- SplashActivity - Entry point with animated splash screen -->
         <activity
-            android:name=".MainActivity"
+            android:name=".SplashActivity"
             android:exported="true"
             android:theme="@style/Theme.Vesper.Splash"
-            android:windowSoftInputMode="adjustResize">
+            android:hardwareAccelerated="true"
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- MainActivity - Main application UI -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AIAssistant"
+            android:windowSoftInputMode="adjustResize" />
         
         <!-- WorkManager initialization -->
         <provider
