@@ -1,37 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="400dp"
-    android:height="200dp"
-    android:viewportWidth="400"
-    android:viewportHeight="200">
-
-  <!-- Main star logo - larger and more prominent -->
+    android:width="200dp"
+    android:height="100dp"
+    android:viewportWidth="200"
+    android:viewportHeight="100">
   <path
-      android:fillColor="#C6BEDF"
-      android:pathData="M200,40 L220,70 L250,70 L230,90 L240,120 L200,100 L160,120 L170,90 L150,70 L180,70 Z" />
-  
-  <!-- Additional star elements for woven look -->
-  <path
-      android:fillColor="#C1B9E0"
-      android:pathData="M200,40 L210,60 L230,60 L220,80 L230,100 L200,80 L170,100 L180,80 L160,60 L190,60 Z" />
-  
-  <!-- "vesper" text - more prominent cursive style -->
-  <path
-      android:fillColor="#C6BEDF"
-      android:pathData="M80,140 Q90,120 100,140 L105,150 Q108,160 115,150 Q122,140 128,150 L132,160 Q135,170 145,165 Q155,160 162,170 L165,180 Q168,190 175,185 L180,180 Q185,175 190,185 L195,200 Q198,210 205,205 L210,200"
-      android:strokeWidth="3"
-      android:strokeColor="#C6BEDF"
-      android:fillColor="@android:color/transparent" />
-  
-  <!-- "developed by shwifty" text - more readable -->
-  <path
-      android:fillColor="#8B8B9A"
-      android:pathData="M250,160 L270,160 L270,170 L250,170 Z
-                       M280,160 L300,160 L290,180 L280,160 Z
-                       M310,160 L330,160 L330,180 L310,180 Z
-                       M340,160 L360,160 L360,180 L340,180 Z
-                       M370,160 L390,160 L390,180 L370,180 Z
-                       M400,160 L420,160 L420,180 L400,180 Z"
-      android:strokeWidth="2" />
-
+      android:fillColor="#E1D5E7"
+      android:pathData="M 0,0 L 200,0 L 200,100 L 0,100 z" />
 </vector>
