@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AI Assistant</string>
+    <string name="app_name">Vesper</string>
     
     <!-- Chat Screen -->
     <string name="chat_input_hint">Type a message…</string>
@@ -19,8 +19,8 @@
     <string name="export_data">Export Data</string>
     
     <!-- Onboarding -->
-    <string name="onboarding_title">Welcome to AI Assistant</string>
-    <string name="onboarding_subtitle">Your intelligent personal companion</string>
+    <string name="onboarding_title">Welcome to Vesper</string>
+    <string name="onboarding_subtitle">Your personal companion, powered by AI</string>
     <string name="onboarding_feature_1">Voice-powered conversations</string>
     <string name="onboarding_feature_2">Access your calendar, contacts, and notes</string>
     <string name="onboarding_feature_3">Execute actions with natural language</string>

@@ -82,6 +82,16 @@ fun SettingsScreen(
                     valueRange = 0f..1f
                 )
             }
+
+            item {
+                SettingsSlider(
+                    title = "Conversation History",
+                    value = state.conversationHistorySize.toFloat(),
+                    onValueChange = { viewModel.updateConversationHistorySize(it.toInt()) },
+                    valueRange = 1f..20f,
+                    steps = 18
+                )
+            }
             
             item {
                 Divider(modifier = Modifier.padding(vertical = 8.dp))
@@ -224,7 +234,8 @@ fun SettingsSlider(
     title: String,
     value: Float,
     onValueChange: (Float) -> Unit,
-    valueRange: ClosedFloatingPointRange<Float>
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int = 0
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -253,6 +264,7 @@ fun SettingsSlider(
                 value = value,
                 onValueChange = onValueChange,
                 valueRange = valueRange,
+                steps = steps,
                 modifier = Modifier.fillMaxWidth()
             )
         }

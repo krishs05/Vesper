@@ -172,28 +172,160 @@ class GeminiNanoClient @Inject constructor(
      * Replace this with actual AICore inference
      */
     private fun mockGenerate(prompt: String): AIResponse {
-        // Simple mock response based on prompt content
-        val responseText = when {
-            prompt.contains("calendar", ignoreCase = true) -> 
-                "I can help you with your calendar. What would you like to do? Add an event, check your schedule, or get a reminder?"
-            prompt.contains("reminder", ignoreCase = true) -> 
-                "I'll set that reminder for you. When would you like to be reminded?"
-            prompt.contains("contact", ignoreCase = true) -> 
-                "I can help you find or contact someone. Who are you looking for?"
-            prompt.contains("note", ignoreCase = true) -> 
-                "I can create a note for you. What would you like to note down?"
-            prompt.contains("hello", ignoreCase = true) || prompt.contains("hi", ignoreCase = true) -> 
-                "Hello! I'm your AI assistant. I can help you with calendar events, reminders, contacts, notes, and more. How can I assist you today?"
-            else -> 
-                "I understand you're asking about: ${prompt.takeLast(50)}. I'm here to help! I can assist with calendar management, setting reminders, finding contacts, taking notes, and executing various tasks. What would you like me to do?"
-        }
-        
+        // Extract user message from prompt
+        val userMessage = extractUserMessage(prompt)
+
+        // Generate context-aware response
+        val responseText = generateContextAwareResponse(userMessage, prompt)
+
         return AIResponse(
             text = responseText,
             finishReason = FinishReason.COMPLETE,
             tokensUsed = responseText.split(" ").size,
             metadata = mapOf("model" to "gemini-nano-mock")
         )
+    }
+
+    /**
+     * Extract the actual user message from the full prompt
+     */
+    private fun extractUserMessage(prompt: String): String {
+        val userPattern = "User: (.+?)(?:\\nAssistant:|$)".toRegex(RegexOption.DOT_MATCHES_ALL)
+        return userPattern.find(prompt)?.groupValues?.get(1)?.trim() ?: prompt
+    }
+
+    /**
+     * Generate intelligent, context-aware responses
+     */
+    private fun generateContextAwareResponse(userMessage: String, fullPrompt: String): String {
+        val lowerMessage = userMessage.lowercase()
+
+        // Check for greetings
+        if (lowerMessage.matches("^(hi|hello|hey|good morning|good afternoon|good evening).*".toRegex())) {
+            return "Hello! I'm your AI assistant. I can help you manage your calendar, set reminders, find contacts, take notes, and perform various tasks. What can I do for you today?"
+        }
+
+        // Check for "who made you" or creator questions
+        if (lowerMessage.contains("who made") || lowerMessage.contains("who created") ||
+            lowerMessage.contains("who built") || lowerMessage.contains("your creator")) {
+            return "I was created as an AI-powered personal assistant built with cutting-edge Android technology. I use on-device AI processing to help you with tasks while keeping your data private. How can I assist you?"
+        }
+
+        // Check for capability questions
+        if (lowerMessage.contains("what can you do") || lowerMessage.contains("your capabilities") ||
+            lowerMessage.contains("what are you") || lowerMessage.contains("help me") && !lowerMessage.contains("help me with")) {
+            return """I'm an AI assistant with several capabilities:
+
+📅 Calendar Management - View events, add appointments, check your schedule
+⏰ Reminders - Set reminders for important tasks
+📝 Notes - Create and manage notes
+👥 Contacts - Find and manage your contacts
+📱 App Control - Open apps and perform system actions
+
+I use advanced AI to understand natural language, so just tell me what you need!"""
+        }
+
+        // Calendar-related queries
+        if (lowerMessage.contains("calendar") || lowerMessage.contains("schedule") ||
+            lowerMessage.contains("appointment") || lowerMessage.contains("meeting")) {
+
+            // Check if there's calendar context in the prompt
+            val hasContext = fullPrompt.contains("[calendar]", ignoreCase = true)
+
+            return when {
+                lowerMessage.contains("look at") || lowerMessage.contains("check") ||
+                lowerMessage.contains("show") || lowerMessage.contains("what") -> {
+                    if (hasContext) {
+                        "Based on your calendar, here are your upcoming events. Would you like me to add a new event or set a reminder for any of these?"
+                    } else {
+                        "I can help you check your calendar. To see your events, I need calendar access. You can grant this permission in Settings. What would you like to know about your schedule?"
+                    }
+                }
+                lowerMessage.contains("add") || lowerMessage.contains("create") ||
+                lowerMessage.contains("schedule") -> {
+                    "I'd be happy to add an event to your calendar. Please tell me the event details like the title, date, and time."
+                }
+                else -> {
+                    "I can help you with your calendar. Would you like to view your schedule, add an event, or set a reminder?"
+                }
+            }
+        }
+
+        // Reminder-related queries
+        if (lowerMessage.contains("remind") || lowerMessage.contains("reminder")) {
+            return when {
+                lowerMessage.contains("set") || lowerMessage.contains("add") || lowerMessage.contains("create") -> {
+                    "I'll set that reminder for you. Please provide the reminder details including what you'd like to be reminded about and when."
+                }
+                else -> {
+                    "I can help you set reminders. What would you like to be reminded about, and when?"
+                }
+            }
+        }
+
+        // Contact-related queries
+        if (lowerMessage.contains("contact") || lowerMessage.contains("call") ||
+            lowerMessage.contains("phone") || lowerMessage.contains("message")) {
+
+            return when {
+                lowerMessage.contains("find") || lowerMessage.contains("search") || lowerMessage.contains("look for") -> {
+                    "I can help you find contacts. Who are you looking for?"
+                }
+                lowerMessage.contains("call") -> {
+                    "I can help you make a call. Who would you like to call?"
+                }
+                else -> {
+                    "I can help you with contacts. Would you like to find someone, make a call, or send a message?"
+                }
+            }
+        }
+
+        // Note-related queries
+        if (lowerMessage.contains("note") || lowerMessage.contains("write down") ||
+            lowerMessage.contains("remember this")) {
+            return "I can create a note for you. What would you like me to note down?"
+        }
+
+        // App launching
+        if (lowerMessage.contains("open") && (lowerMessage.contains("app") ||
+            lowerMessage.matches(".*open\\s+\\w+.*".toRegex()))) {
+            return "I can help you open apps. Which app would you like me to open?"
+        }
+
+        // Time/date queries
+        if (lowerMessage.contains("what time") || lowerMessage.contains("what's the time")) {
+            val currentTime = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            return "The current time is $currentTime. Is there anything else you'd like to know?"
+        }
+
+        if (lowerMessage.contains("what day") || lowerMessage.contains("what's the date") ||
+            lowerMessage.contains("today")) {
+            val currentDate = java.text.SimpleDateFormat("EEEE, MMMM d, yyyy", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            return "Today is $currentDate. How can I help you with your schedule?"
+        }
+
+        // Weather (acknowledge but explain limitation)
+        if (lowerMessage.contains("weather")) {
+            return "I don't have access to weather information at the moment, but I can help you with calendar events, reminders, contacts, and notes. What would you like to do?"
+        }
+
+        // Thank you
+        if (lowerMessage.matches("^(thanks|thank you|thx|ty).*".toRegex())) {
+            return "You're welcome! Let me know if you need anything else."
+        }
+
+        // Default intelligent response
+        return """I'm here to help! I can assist with:
+
+• Managing your calendar and appointments
+• Setting reminders for important tasks
+• Finding contacts and making calls
+• Creating notes and organizing information
+• Opening apps and performing actions
+
+Could you tell me more specifically what you'd like me to do?"""
     }
 }
 

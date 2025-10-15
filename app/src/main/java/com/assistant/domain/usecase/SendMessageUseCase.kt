@@ -4,9 +4,11 @@ import android.util.Log
 import com.assistant.data.action.ActionExecutor
 import com.assistant.data.action.ActionParser
 import com.assistant.data.ai.GeminiNanoClient
+import com.assistant.data.local.SettingsDataStore
 import com.assistant.domain.model.*
 import com.assistant.domain.repository.ConversationRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import javax.inject.Inject
 
@@ -26,7 +28,8 @@ class SendMessageUseCase @Inject constructor(
     private val buildPromptUseCase: BuildPromptUseCase,
     private val geminiNanoClient: GeminiNanoClient,
     private val actionParser: ActionParser,
-    private val actionExecutor: ActionExecutor
+    private val actionExecutor: ActionExecutor,
+    private val settingsDataStore: SettingsDataStore
 ) {
     companion object {
         private const val TAG = "SendMessageUseCase"
@@ -65,10 +68,13 @@ class SendMessageUseCase @Inject constructor(
             Log.d(TAG, "Retrieved ${retrievedContext.size} context items")
             
             // 3. Build prompt with context and history
+            val temperature = settingsDataStore.getTemperature().first()
+            val historySize = settingsDataStore.getConversationHistorySize().first()
             val aiRequest = buildPromptUseCase(
                 userMessage = userMessage,
-                conversationHistory = conversationHistory,
-                retrievedContext = retrievedContext
+                conversationHistory = conversationHistory.takeLast(historySize),
+                retrievedContext = retrievedContext,
+                temperature = temperature
             )
             
             // 4. Call Gemini Nano for response (streaming)
@@ -157,10 +163,13 @@ class SendMessageUseCase @Inject constructor(
             }
             
             // Build prompt
+            val temperature = settingsDataStore.getTemperature().first()
+            val historySize = settingsDataStore.getConversationHistorySize().first()
             val aiRequest = buildPromptUseCase(
                 userMessage = userMessage,
-                conversationHistory = conversationHistory,
-                retrievedContext = retrievedContext
+                conversationHistory = conversationHistory.takeLast(historySize),
+                retrievedContext = retrievedContext,
+                temperature = temperature
             )
             
             // Generate response
