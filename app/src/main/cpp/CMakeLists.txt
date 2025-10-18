@@ -7,16 +7,17 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Add llama.cpp as a subdirectory
-# Note: You need to add llama.cpp as a git submodule first:
-# git submodule add https://github.com/ggml-org/llama.cpp.git app/src/main/cpp/llama.cpp
-# git submodule update --init --recursive
-
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/CMakeLists.txt")
+    message(STATUS "llama.cpp found! Building with full GGUF support")
     add_subdirectory(llama.cpp)
     set(LLAMA_CPP_AVAILABLE TRUE)
+    add_definitions(-DLLAMA_CPP_AVAILABLE)
 else()
-    message(WARNING "llama.cpp not found! Please add it as a submodule.")
-    message(WARNING "Run: git submodule add https://github.com/ggml-org/llama.cpp.git app/src/main/cpp/llama.cpp")
+    message(WARNING "llama.cpp not found! Building stub implementation only")
+    message(WARNING "To enable GGUF support, run:")
+    message(WARNING "  cd app/src/main/cpp")
+    message(WARNING "  git submodule add https://github.com/ggml-org/llama.cpp.git")
+    message(WARNING "  git submodule update --init --recursive")
     set(LLAMA_CPP_AVAILABLE FALSE)
 endif()
 

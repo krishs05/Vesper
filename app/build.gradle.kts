@@ -86,6 +86,10 @@ android {
             pickFirsts.add("lib/**/libllama-jni.so")
         }
     }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildToolsVersion = "36.0.0"
 }
 
 room {
@@ -164,4 +168,3 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
-

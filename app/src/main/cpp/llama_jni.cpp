@@ -14,6 +14,8 @@
 #include <android/log.h>
 #include <string>
 #include <memory>
+#include <map>
+#include <vector>
 
 #define LOG_TAG "llama-jni"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -22,13 +24,12 @@
 // Check if llama.cpp is available
 #ifdef LLAMA_CPP_AVAILABLE
 #include "llama.h"
-#include "ggml.h"
 
 // Context holder
 struct LlamaContext {
     llama_model* model = nullptr;
     llama_context* ctx = nullptr;
-    llama_sampling_context* sampling = nullptr;
+    llama_sampler* sampler = nullptr;
     bool should_stop = false;
 };
 
@@ -60,8 +61,8 @@ Java_com_assistant_data_ai_LlamaInference_loadModel(
     llama_model_params model_params = llama_model_default_params();
     model_params.n_gpu_layers = n_gpu_layers;
 
-    // Load model
-    llama_model* model = llama_load_model_from_file(path.c_str(), model_params);
+    // Load model (new API)
+    llama_model* model = llama_model_load_from_file(path.c_str(), model_params);
     if (!model) {
         LOGE("Failed to load model");
         return JNI_FALSE;
@@ -71,13 +72,30 @@ Java_com_assistant_data_ai_LlamaInference_loadModel(
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.n_ctx = n_ctx;
     ctx_params.n_threads = n_threads;
-    ctx_params.n_threads_batch = n_threads;
+    ctx_params.n_batch = 512;
 
-    // Create context
-    llama_context* ctx = llama_new_context_with_model(model, ctx_params);
+    // Create context (new API)
+    llama_context* ctx = llama_init_from_model(model, ctx_params);
     if (!ctx) {
         LOGE("Failed to create context");
-        llama_free_model(model);
+        llama_model_free(model);
+        return JNI_FALSE;
+    }
+
+    // Create sampler chain
+    llama_sampler_chain_params sampler_params = llama_sampler_chain_default_params();
+    llama_sampler* sampler = llama_sampler_chain_init(sampler_params);
+
+    // Add sampling strategies
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.9f, 1));
+    llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7f));
+    llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+
+    if (!sampler) {
+        LOGE("Failed to create sampler");
+        llama_free(ctx);
+        llama_model_free(model);
         return JNI_FALSE;
     }
 
@@ -85,6 +103,7 @@ Java_com_assistant_data_ai_LlamaInference_loadModel(
     auto llama_ctx = std::make_unique<LlamaContext>();
     llama_ctx->model = model;
     llama_ctx->ctx = ctx;
+    llama_ctx->sampler = sampler;
 
     jlong handle = g_next_handle++;
     g_contexts[handle] = std::move(llama_ctx);
@@ -94,7 +113,7 @@ Java_com_assistant_data_ai_LlamaInference_loadModel(
     jfieldID field = env->GetFieldID(cls, "nativeHandle", "J");
     env->SetLongField(thiz, field, handle);
 
-    LOGI("Model loaded successfully, handle: %ld", handle);
+    LOGI("Model loaded successfully, handle: %ld", (long)handle);
     return JNI_TRUE;
 }
 
@@ -128,8 +147,20 @@ Java_com_assistant_data_ai_LlamaInference_generate(
 
     LOGI("Generating completion for prompt: %s", prompt_str.c_str());
 
+    // Get vocab for tokenization
+    const llama_vocab* vocab = llama_model_get_vocab(llama_ctx->model);
+
     // Tokenize prompt
-    std::vector<llama_token> tokens = llama_tokenize(llama_ctx->ctx, prompt_str, true);
+    std::vector<llama_token> tokens;
+    tokens.resize(prompt_str.size() + 16);
+    int n_tokens = llama_tokenize(vocab, prompt_str.c_str(), prompt_str.size(),
+                                   tokens.data(), tokens.size(), true, false);
+    if (n_tokens < 0) {
+        tokens.resize(-n_tokens);
+        n_tokens = llama_tokenize(vocab, prompt_str.c_str(), prompt_str.size(),
+                                   tokens.data(), tokens.size(), true, false);
+    }
+    tokens.resize(n_tokens);
 
     // Evaluate prompt
     llama_batch batch = llama_batch_get_one(tokens.data(), tokens.size());
@@ -142,19 +173,22 @@ Java_com_assistant_data_ai_LlamaInference_generate(
     std::string result;
     for (int i = 0; i < n_predict; i++) {
         // Sample next token
-        llama_token new_token = llama_sampling_sample(llama_ctx->sampling, llama_ctx->ctx, nullptr);
+        llama_token new_token = llama_sampler_sample(llama_ctx->sampler, llama_ctx->ctx, -1);
 
         // Check for EOS
-        if (llama_token_is_eog(llama_ctx->model, new_token)) {
+        if (llama_vocab_is_eog(vocab, new_token)) {
             break;
         }
 
         // Decode token to text
         char buf[128];
-        int len = llama_token_to_piece(llama_ctx->model, new_token, buf, sizeof(buf));
+        int len = llama_token_to_piece(vocab, new_token, buf, sizeof(buf), 0, false);
         if (len > 0) {
             result.append(buf, len);
         }
+
+        // Accept the token
+        llama_sampler_accept(llama_ctx->sampler, new_token);
 
         // Prepare for next iteration
         batch = llama_batch_get_one(&new_token, 1);
@@ -215,8 +249,15 @@ Java_com_assistant_data_ai_LlamaInference_tokenize(
     std::string text_str(text_cstr);
     env->ReleaseStringUTFChars(text, text_cstr);
 
-    std::vector<llama_token> tokens = llama_tokenize(it->second->ctx, text_str, true);
-    return static_cast<jint>(tokens.size());
+    const llama_vocab* vocab = llama_model_get_vocab(it->second->model);
+    std::vector<llama_token> tokens;
+    tokens.resize(text_str.size() + 16);
+    int n_tokens = llama_tokenize(vocab, text_str.c_str(), text_str.size(),
+                                   tokens.data(), tokens.size(), true, false);
+    if (n_tokens < 0) {
+        return -n_tokens;
+    }
+    return static_cast<jint>(n_tokens);
 }
 
 JNIEXPORT void JNICALL
@@ -228,19 +269,19 @@ Java_com_assistant_data_ai_LlamaInference_release(JNIEnv* env, jobject thiz) {
     auto it = g_contexts.find(handle);
     if (it != g_contexts.end()) {
         LlamaContext* ctx = it->second.get();
-        if (ctx->sampling) {
-            llama_sampling_free(ctx->sampling);
+        if (ctx->sampler) {
+            llama_sampler_free(ctx->sampler);
         }
         if (ctx->ctx) {
             llama_free(ctx->ctx);
         }
         if (ctx->model) {
-            llama_free_model(ctx->model);
+            llama_model_free(ctx->model);
         }
         g_contexts.erase(it);
 
         env->SetLongField(thiz, field, 0);
-        LOGI("Released context, handle: %ld", handle);
+        LOGI("Released context, handle: %ld", (long)handle);
     }
 
     llama_backend_free();

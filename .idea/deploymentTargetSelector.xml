@@ -4,7 +4,7 @@
     <selectionStates>
       <SelectionState runConfigName="Vesper">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2025-10-18T10:04:29.452383300Z">
+        <DropdownSelection timestamp="2025-10-18T10:59:30.849056200Z">
           <Target type="DEFAULT_BOOT">
             <handle>
               <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\krish\.android\avd\Pixel_9_Pro_Fold.avd" />
