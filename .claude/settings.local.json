@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(.gradlew.bat assembleDebug)",
-      "Bash(./gradlew.bat assembleDebug)"
+      "Bash(./gradlew.bat assembleDebug)",
+      "Bash(./gradlew --stop)",
+      "Bash(./gradlew :app:assembleDebug)"
     ],
     "deny": [],
     "ask": []

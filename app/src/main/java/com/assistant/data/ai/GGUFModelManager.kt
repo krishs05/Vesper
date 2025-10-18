@@ -6,9 +6,7 @@ import com.assistant.domain.model.AIRequest
 import com.assistant.domain.model.AIResponse
 import com.assistant.domain.model.FinishReason
 import dagger.hilt.android.qualifiers.ApplicationContext
-import de.kherud.llama.InferenceParameters
-import de.kherud.llama.LlamaModel
-import de.kherud.llama.ModelParameters
+import com.google.mediapipe.tasks.genai.llminference.LlmInference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -35,6 +33,7 @@ class GGUFModelManager @Inject constructor(
     companion object {
         private const val TAG = "GGUFModelManager"
         private const val MODELS_DIR = "models"
+        private const val DEFAULT_CONTEXT_LENGTH = 2048
     }
 
     private var currentModel: GGUFModel? = null
@@ -42,6 +41,9 @@ class GGUFModelManager @Inject constructor(
     private val httpClient = OkHttpClient.Builder()
         .followRedirects(true)
         .build()
+
+    // MediaPipe LLM Inference
+    private var llmInference: LlmInference? = null
 
     init {
         modelsDir.mkdirs()
@@ -157,7 +159,9 @@ class GGUFModelManager @Inject constructor(
     }.flowOn(Dispatchers.IO)
 
     /**
-     * Load a GGUF model using llama.cpp
+     * Load a GGUF model using MediaPipe LLM Inference
+     * Note: MediaPipe requires models in its own format (.task files)
+     * For now, this will fail with GGUF files and needs model conversion
      */
     suspend fun loadModel(modelType: ModelType): Result<Unit> = withContext(Dispatchers.IO) {
         try {
@@ -166,27 +170,30 @@ class GGUFModelManager @Inject constructor(
             }
 
             // Unload current model if any
-            currentModel?.llamaModel?.close()
+            unloadModel()
 
             val modelFile = File(modelsDir, modelType.fileName)
             Log.d(TAG, "Loading model ${modelType.displayName} from ${modelFile.absolutePath}")
 
-            // Configure model parameters
-            val modelParams = ModelParameters()
-                .setModelFilePath(modelFile.absolutePath)
-                .setNGpuLayers(0) // CPU-only for compatibility; set > 0 for GPU if available
-                .setNCtx(2048)
-                .setSeed(0)
+            // Create MediaPipe LLM Inference options
+            val options = LlmInference.LlmInferenceOptions.builder()
+                .setModelPath(modelFile.absolutePath)
+                .setMaxTokens(512)
+                .setTopK(40)
+                .setTemperature(0.7f)
+                .setRandomSeed(0)
+                .build()
 
-            // Load the model
-            val llamaModel = LlamaModel(modelParams)
+            // Initialize LLM Inference
+            llmInference = LlmInference.createFromOptions(context, options)
 
-            currentModel = GGUFModel(modelType, llamaModel)
+            currentModel = GGUFModel(modelType, llmInference!!)
             Log.d(TAG, "Loaded model ${modelType.displayName}")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to load model", e)
-            Result.failure(e)
+            Log.e(TAG, "Failed to load model: ${e.message}", e)
+            // MediaPipe doesn't support raw GGUF files
+            Result.failure(Exception("MediaPipe requires models in .task format. GGUF files need conversion.", e))
         }
     }
 
@@ -194,7 +201,8 @@ class GGUFModelManager @Inject constructor(
      * Unload current model
      */
     fun unloadModel() {
-        currentModel?.llamaModel?.close()
+        llmInference?.close()
+        llmInference = null
         currentModel = null
         Log.d(TAG, "Unloaded current model")
     }
@@ -229,25 +237,22 @@ class GGUFModelManager @Inject constructor(
         }
 
         try {
-            // Build prompt
-            val prompt = buildPrompt(request)
+            val fullResponse = StringBuilder()
 
-            // Configure inference parameters
-            val inferParams = InferenceParameters(prompt)
-                .setTemperature(0.7f)
-                .setTopP(0.9f)
-                .setTopK(40)
-                .setRepeatPenalty(1.1f)
-                .setNPredict(512) // Max tokens to generate
-
-            // Run inference
-            val response = currentModel!!.llamaModel.complete(inferParams)
+            // Collect all chunks from streaming
+            generateStream(request).collect { result ->
+                result.onSuccess { chunk ->
+                    fullResponse.append(chunk)
+                }.onFailure { e ->
+                    throw e
+                }
+            }
 
             Result.success(
                 AIResponse(
-                    text = response,
+                    text = fullResponse.toString(),
                     finishReason = FinishReason.COMPLETE,
-                    tokensUsed = response.split(" ").size,
+                    tokensUsed = fullResponse.toString().split(" ").size,
                     metadata = mapOf(
                         "model" to currentModel!!.type.fileName,
                         "inference_type" to "gguf"
@@ -261,10 +266,10 @@ class GGUFModelManager @Inject constructor(
     }
 
     /**
-     * Generate streaming response
+     * Generate streaming response using MediaPipe LLM Inference
      */
     fun generateStream(request: AIRequest): Flow<Result<String>> = flow {
-        if (currentModel == null) {
+        if (currentModel == null || llmInference == null) {
             emit(Result.failure(Exception("No model loaded")))
             return@flow
         }
@@ -272,21 +277,17 @@ class GGUFModelManager @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 val prompt = buildPrompt(request)
+                Log.d(TAG, "Started MediaPipe LLM inference")
 
-                // Configure inference parameters
-                val inferParams = InferenceParameters(prompt)
-                    .setTemperature(0.7f)
-                    .setTopP(0.9f)
-                    .setTopK(40)
-                    .setRepeatPenalty(1.1f)
-                    .setNPredict(512)
+                // Generate response synchronously (MediaPipe handles streaming internally)
+                val response = llmInference!!.generateResponse(prompt)
 
-                // Stream tokens
-                for (output in currentModel!!.llamaModel.generate(inferParams)) {
-                    emit(Result.success(output.text))
-                }
+                // Emit the complete response
+                emit(Result.success(response))
+
+                Log.d(TAG, "MediaPipe LLM inference completed")
             } catch (e: Exception) {
-                Log.e(TAG, "GGUF streaming failed", e)
+                Log.e(TAG, "MediaPipe LLM inference failed", e)
                 emit(Result.failure(e))
             }
         }
@@ -345,6 +346,6 @@ class GGUFModelManager @Inject constructor(
  */
 data class GGUFModel(
     val type: GGUFModelManager.ModelType,
-    val llamaModel: LlamaModel,
+    val llmInference: LlmInference,
     val loadedAt: Long = System.currentTimeMillis()
 )

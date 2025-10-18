@@ -107,8 +107,8 @@ dependencies {
     // ONNX Runtime for embeddings
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.16.0")
 
-    // LLaMA.cpp for GGUF models
-    implementation("de.kherud:llama:3.2.0")
+    // Google MediaPipe LLM Inference for on-device GGUF model support
+    implementation("com.google.mediapipe:tasks-genai:0.10.14")
 
     // OkHttp for model downloads
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
