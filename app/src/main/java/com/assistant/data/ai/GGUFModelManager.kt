@@ -6,7 +6,8 @@ import com.assistant.domain.model.AIRequest
 import com.assistant.domain.model.AIResponse
 import com.assistant.domain.model.FinishReason
 import dagger.hilt.android.qualifiers.ApplicationContext
-import com.google.mediapipe.tasks.genai.llminference.LlmInference
+// Native llama.cpp implementation
+// import com.google.mediapipe.tasks.genai.llminference.LlmInference  // Fallback only
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -42,8 +43,8 @@ class GGUFModelManager @Inject constructor(
         .followRedirects(true)
         .build()
 
-    // MediaPipe LLM Inference
-    private var llmInference: LlmInference? = null
+    // Native llama.cpp inference
+    private var llamaInference: LlamaInference? = null
 
     init {
         modelsDir.mkdirs()
@@ -159,9 +160,10 @@ class GGUFModelManager @Inject constructor(
     }.flowOn(Dispatchers.IO)
 
     /**
-     * Load a GGUF model using MediaPipe LLM Inference
-     * Note: MediaPipe requires models in its own format (.task files)
-     * For now, this will fail with GGUF files and needs model conversion
+     * Load a GGUF model using native llama.cpp
+     *
+     * This uses JNI bindings to llama.cpp for full GGUF support.
+     * Make sure native libraries are built before using this.
      */
     suspend fun loadModel(modelType: ModelType): Result<Unit> = withContext(Dispatchers.IO) {
         try {
@@ -173,27 +175,32 @@ class GGUFModelManager @Inject constructor(
             unloadModel()
 
             val modelFile = File(modelsDir, modelType.fileName)
-            Log.d(TAG, "Loading model ${modelType.displayName} from ${modelFile.absolutePath}")
+            Log.d(TAG, "Loading GGUF model ${modelType.displayName} from ${modelFile.absolutePath}")
 
-            // Create MediaPipe LLM Inference options
-            val options = LlmInference.LlmInferenceOptions.builder()
-                .setModelPath(modelFile.absolutePath)
-                .setMaxTokens(512)
-                .setTopK(40)
-                .setTemperature(0.7f)
-                .setRandomSeed(0)
-                .build()
+            // Create native llama.cpp inference instance
+            llamaInference = LlamaInference()
 
-            // Initialize LLM Inference
-            llmInference = LlmInference.createFromOptions(context, options)
+            // Load the model
+            val loaded = llamaInference!!.loadModel(
+                modelPath = modelFile.absolutePath,
+                nCtx = DEFAULT_CONTEXT_LENGTH,
+                nThreads = 4,
+                nGpuLayers = 0 // CPU only for compatibility, set > 0 for GPU
+            )
 
-            currentModel = GGUFModel(modelType, llmInference!!)
-            Log.d(TAG, "Loaded model ${modelType.displayName}")
+            if (!loaded) {
+                llamaInference = null
+                return@withContext Result.failure(
+                    Exception("Failed to load GGUF model. Check if native libraries are built correctly.")
+                )
+            }
+
+            currentModel = GGUFModel(modelType, llamaInference!!)
+            Log.d(TAG, "Successfully loaded GGUF model ${modelType.displayName}")
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to load model: ${e.message}", e)
-            // MediaPipe doesn't support raw GGUF files
-            Result.failure(Exception("MediaPipe requires models in .task format. GGUF files need conversion.", e))
+            Log.e(TAG, "Failed to load GGUF model: ${e.message}", e)
+            Result.failure(e)
         }
     }
 
@@ -201,8 +208,8 @@ class GGUFModelManager @Inject constructor(
      * Unload current model
      */
     fun unloadModel() {
-        llmInference?.close()
-        llmInference = null
+        llamaInference?.release()
+        llamaInference = null
         currentModel = null
         Log.d(TAG, "Unloaded current model")
     }
@@ -266,10 +273,10 @@ class GGUFModelManager @Inject constructor(
     }
 
     /**
-     * Generate streaming response using MediaPipe LLM Inference
+     * Generate streaming response using native llama.cpp
      */
     fun generateStream(request: AIRequest): Flow<Result<String>> = flow {
-        if (currentModel == null || llmInference == null) {
+        if (currentModel == null || llamaInference == null) {
             emit(Result.failure(Exception("No model loaded")))
             return@flow
         }
@@ -277,17 +284,24 @@ class GGUFModelManager @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 val prompt = buildPrompt(request)
-                Log.d(TAG, "Started MediaPipe LLM inference")
+                Log.d(TAG, "Started GGUF inference with llama.cpp")
 
-                // Generate response synchronously (MediaPipe handles streaming internally)
-                val response = llmInference!!.generateResponse(prompt)
+                // Generate response using native implementation
+                val response = llamaInference!!.generate(
+                    prompt = prompt,
+                    nPredict = 512,
+                    temperature = 0.7f,
+                    topK = 40,
+                    topP = 0.9f,
+                    repeatPenalty = 1.1f
+                )
 
-                // Emit the complete response
+                // Emit the generated text
                 emit(Result.success(response))
 
-                Log.d(TAG, "MediaPipe LLM inference completed")
+                Log.d(TAG, "GGUF inference completed successfully")
             } catch (e: Exception) {
-                Log.e(TAG, "MediaPipe LLM inference failed", e)
+                Log.e(TAG, "GGUF inference failed", e)
                 emit(Result.failure(e))
             }
         }
@@ -346,6 +360,6 @@ class GGUFModelManager @Inject constructor(
  */
 data class GGUFModel(
     val type: GGUFModelManager.ModelType,
-    val llmInference: LlmInference,
+    val llamaInference: LlamaInference,
     val loadedAt: Long = System.currentTimeMillis()
 )

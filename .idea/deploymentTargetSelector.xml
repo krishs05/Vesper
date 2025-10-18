@@ -4,11 +4,11 @@
     <selectionStates>
       <SelectionState runConfigName="Vesper">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2025-10-18T09:31:50.923539400Z">
+        <DropdownSelection timestamp="2025-10-18T10:04:29.452383300Z">
           <Target type="DEFAULT_BOOT">
-            <template>
-              <DeviceId pluginId="FirebaseDirectAccess" type="TEMPLATE" identifier="model_id=comet/34" />
-            </template>
+            <handle>
+              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\krish\.android\avd\Pixel_9_Pro_Fold.avd" />
+            </handle>
           </Target>
         </DropdownSelection>
         <DialogSelection />
