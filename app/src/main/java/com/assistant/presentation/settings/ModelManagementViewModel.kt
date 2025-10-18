@@ -35,18 +35,30 @@ class ModelManagementViewModel @Inject constructor(
         if (_state.value.downloadingModels.contains(modelType)) return
 
         _state.value = _state.value.copy(
-            downloadingModels = _state.value.downloadingModels + modelType
+            downloadingModels = _state.value.downloadingModels + modelType,
+            downloadProgress = _state.value.downloadProgress + (modelType to 0f)
         )
 
         viewModelScope.launch {
-            ggufModelManager.downloadModel(modelType).collect { result ->
+            ggufModelManager.downloadModel(modelType) { progress ->
+                _state.value = _state.value.copy(
+                    downloadProgress = _state.value.downloadProgress + (modelType to progress)
+                )
+            }.collect { result ->
                 result.fold(
-                    onSuccess = {
+                    onSuccess = { progress ->
                         _state.value = _state.value.copy(
-                            downloadingModels = _state.value.downloadingModels - modelType,
-                            downloadProgress = _state.value.downloadProgress - modelType
+                            downloadProgress = _state.value.downloadProgress + (modelType to progress)
                         )
-                        updateState()
+
+                        // When download completes (progress == 1.0)
+                        if (progress >= 1.0f) {
+                            _state.value = _state.value.copy(
+                                downloadingModels = _state.value.downloadingModels - modelType,
+                                downloadProgress = _state.value.downloadProgress - modelType
+                            )
+                            updateState()
+                        }
                     },
                     onFailure = { error ->
                         _state.value = _state.value.copy(

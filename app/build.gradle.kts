@@ -78,7 +78,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.animation:animation-graphics")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.vectordrawable:vectordrawable-animated:1.1.0")
 
     // Navigation
     implementation("androidx.navigation:navigation-compose:2.7.5")
@@ -104,6 +106,12 @@ dependencies {
 
     // ONNX Runtime for embeddings
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.16.0")
+
+    // LLaMA.cpp for GGUF models
+    implementation("de.kherud:llama:3.2.0")
+
+    // OkHttp for model downloads
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.0.0")

@@ -8,7 +8,6 @@ import androidx.activity.viewModels
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,13 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.Image
+import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
+import androidx.compose.animation.graphics.res.animatedVectorResource
+import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import com.assistant.presentation.navigation.NavGraph
 import com.assistant.presentation.settings.SettingsViewModel
 import com.assistant.presentation.theme.AIAssistantTheme
@@ -92,12 +95,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalAnimationGraphicsApi::class)
     @Composable
     private fun SplashAnimation(onComplete: () -> Unit) {
         // Animation states
-        var logoAnimationComplete by remember { mutableStateOf(false) }
         var showTitle by remember { mutableStateOf(false) }
         var showSubtitle by remember { mutableStateOf(false) }
+        var playLogoAnimation by remember { mutableStateOf(false) }
 
         // Title alpha animation
         val titleAlpha by animateFloatAsState(
@@ -121,9 +125,10 @@ class MainActivity : ComponentActivity() {
 
         // Animation sequence controller
         LaunchedEffect(Unit) {
-            // Logo draws itself (handled by AnimatedVectorDrawable)
-            delay(1600) // Wait for logo animation
-            logoAnimationComplete = true
+            // Start logo animation immediately
+            playLogoAnimation = true
+
+            delay(1600) // Wait for logo animation to finish
 
             delay(200) // Small pause after logo
             showTitle = true
@@ -149,8 +154,12 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.Center
             ) {
                 // Animated Star Logo
+                val animatedVector = AnimatedImageVector.animatedVectorResource(R.drawable.vesper_star_logo_animated)
                 Image(
-                    painter = painterResource(id = R.drawable.vesper_star_logo_animated),
+                    painter = rememberAnimatedVectorPainter(
+                        animatedImageVector = animatedVector,
+                        atEnd = playLogoAnimation
+                    ),
                     contentDescription = "Vesper Logo",
                     modifier = Modifier.size(120.dp)
                 )
