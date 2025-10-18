@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="Vesper">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2025-10-18T08:35:29.284749700Z">
+        <DropdownSelection timestamp="2025-10-18T09:31:50.923539400Z">
           <Target type="DEFAULT_BOOT">
             <template>
-              <DeviceId pluginId="FirebaseDirectAccess" type="TEMPLATE" identifier="model_id=e1q/34" />
+              <DeviceId pluginId="FirebaseDirectAccess" type="TEMPLATE" identifier="model_id=comet/34" />
             </template>
           </Target>
         </DropdownSelection>
