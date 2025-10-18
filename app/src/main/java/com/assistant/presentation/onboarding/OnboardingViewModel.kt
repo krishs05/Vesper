@@ -12,20 +12,20 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor() : ViewModel() {
-    
+
     private val _state = MutableStateFlow(OnboardingState())
     val state: StateFlow<OnboardingState> = _state.asStateFlow()
-    
+
     fun requestPermissions() {
         // In a real app, this would trigger permission requests
         // For now, we'll just mark onboarding as complete
         _state.value = _state.value.copy(isComplete = true)
     }
-    
+
     fun skipOnboarding() {
         _state.value = _state.value.copy(isComplete = true)
     }
-    
+
     fun showPermissionRationale() {
         _state.value = _state.value.copy(showPermissionRationale = true)
     }

@@ -2,16 +2,51 @@ package com.assistant.presentation.chat
 
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -23,7 +58,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.assistant.R
-import com.assistant.domain.model.Message
 import com.assistant.presentation.theme.BrandPrimary
 import com.assistant.presentation.theme.BrandSecondary
 import kotlinx.coroutines.launch
@@ -35,13 +69,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun ChatScreen(
     onNavigateToSettings: () -> Unit,
+    onNavigateToModelManagement: () -> Unit,
     viewModel: ChatViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    
+
     // Handle effects
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
@@ -49,6 +84,7 @@ fun ChatScreen(
                 is ChatEffect.ShowToast -> {
                     Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                 }
+
                 is ChatEffect.ScrollToBottom -> {
                     coroutineScope.launch {
                         if (state.messages.isNotEmpty()) {
@@ -56,13 +92,18 @@ fun ChatScreen(
                         }
                     }
                 }
+
                 is ChatEffect.NavigateToSettings -> {
                     onNavigateToSettings()
+                }
+
+                is ChatEffect.NavigateToModelManagement -> {
+                    onNavigateToModelManagement()
                 }
             }
         }
     }
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -99,6 +140,13 @@ fun ChatScreen(
                                     text = "Thinking...",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                // Show current model indicator
+                                Text(
+                                    text = "Local AI",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -143,7 +191,7 @@ fun ChatScreen(
                                 }
                             )
                         }
-                        
+
                         if (state.isLoading) {
                             item {
                                 TypingIndicator()
@@ -152,7 +200,7 @@ fun ChatScreen(
                     }
                 }
             }
-            
+
             // Voice recording indicator
             if (state.isListening) {
                 VoiceRecordingIndicator(
@@ -163,7 +211,7 @@ fun ChatScreen(
                     }
                 )
             }
-            
+
             // Error message
             state.error?.let { error ->
                 Surface(
@@ -193,7 +241,7 @@ fun ChatScreen(
                     }
                 }
             }
-            
+
             // Input area
             ChatInputArea(
                 inputText = state.inputText,
@@ -234,13 +282,13 @@ fun EmptyState() {
                 modifier = Modifier
                     .size(80.dp)
                     .background(
-                        brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                        brush = Brush.linearGradient(
                             colors = listOf(
-                                com.assistant.presentation.theme.BrandPrimary,
-                                com.assistant.presentation.theme.BrandSecondary
+                                BrandPrimary,
+                                BrandSecondary
                             )
                         ),
-                        shape = androidx.compose.foundation.shape.CircleShape
+                        shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -248,7 +296,7 @@ fun EmptyState() {
                     Icons.Default.SmartToy,
                     contentDescription = null,
                     modifier = Modifier.size(40.dp),
-                    tint = androidx.compose.ui.graphics.Color.White
+                    tint = Color.White
                 )
             }
 
@@ -264,13 +312,13 @@ fun EmptyState() {
                 text = "Your intelligent companion for daily tasks",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Feature cards
-            androidx.compose.foundation.layout.Column(
+            Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.Start,
                 modifier = Modifier.widthIn(max = 300.dp)
@@ -305,7 +353,7 @@ fun EmptyState() {
 
 @Composable
 fun FeatureCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     description: String
 ) {
@@ -323,15 +371,15 @@ fun FeatureCard(
                 modifier = Modifier
                     .size(40.dp)
                     .background(
-                        color = com.assistant.presentation.theme.BrandPrimary.copy(alpha = 0.1f),
-                        shape = androidx.compose.foundation.shape.CircleShape
+                        color = BrandPrimary.copy(alpha = 0.1f),
+                        shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = com.assistant.presentation.theme.BrandPrimary,
+                    tint = BrandPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -379,12 +427,12 @@ fun ChatInputArea(
                 enabled = !isListening && !isSending,
                 maxLines = 5,
                 colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent
                 ),
                 shape = RoundedCornerShape(24.dp)
             )
-            
+
             // Voice button
             FilledIconButton(
                 onClick = onVoiceClick,
@@ -402,7 +450,7 @@ fun ChatInputArea(
                     contentDescription = stringResource(R.string.voice_input)
                 )
             }
-            
+
             // Send button
             FilledIconButton(
                 onClick = onSendClick,
@@ -490,4 +538,3 @@ fun TypingIndicator() {
         )
     }
 }
-

@@ -18,9 +18,9 @@ class AppLauncher @Inject constructor(
     companion object {
         private const val TAG = "AppLauncher"
     }
-    
+
     private val packageManager = context.packageManager
-    
+
     /**
      * Launch an app by package name
      */
@@ -41,7 +41,7 @@ class AppLauncher @Inject constructor(
             false
         }
     }
-    
+
     /**
      * Launch an app by name
      * Searches installed apps for a matching name
@@ -49,16 +49,17 @@ class AppLauncher @Inject constructor(
     fun launchAppByName(appName: String): Boolean {
         try {
             val packages = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
-            
+
             for (packageInfo in packages) {
                 val label = packageManager.getApplicationLabel(packageInfo).toString()
-                
+
                 if (label.equals(appName, ignoreCase = true) ||
-                    label.contains(appName, ignoreCase = true)) {
+                    label.contains(appName, ignoreCase = true)
+                ) {
                     return launchApp(packageInfo.packageName)
                 }
             }
-            
+
             Log.w(TAG, "No app found with name: $appName")
             return false
         } catch (e: Exception) {
@@ -66,7 +67,7 @@ class AppLauncher @Inject constructor(
             return false
         }
     }
-    
+
     /**
      * Get list of installed app names
      */

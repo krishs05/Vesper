@@ -8,7 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
-import java.util.*
+import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,11 +23,11 @@ class TextToSpeechManager @Inject constructor(
     companion object {
         private const val TAG = "TextToSpeechManager"
     }
-    
+
     private var tts: TextToSpeech? = null
     private var isInitialized = false
     private val statusChannel = Channel<TTSStatus>(Channel.BUFFERED)
-    
+
     /**
      * Initialize TTS engine
      */
@@ -35,15 +36,15 @@ class TextToSpeechManager @Inject constructor(
             if (isInitialized) {
                 return Result.success(Unit)
             }
-            
+
             val initResult = Channel<Int>(1)
-            
+
             tts = TextToSpeech(context) { status ->
                 initResult.trySend(status)
             }
-            
+
             val status = initResult.receive()
-            
+
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.getDefault()
                 setupUtteranceListener()
@@ -59,7 +60,7 @@ class TextToSpeechManager @Inject constructor(
             Result.failure(e)
         }
     }
-    
+
     /**
      * Speak the given text
      */
@@ -70,12 +71,12 @@ class TextToSpeechManager @Inject constructor(
         if (!isInitialized) {
             initialize()
         }
-        
+
         return try {
             val utteranceId = UUID.randomUUID().toString()
-            
+
             val result = tts?.speak(text, queueMode, null, utteranceId)
-            
+
             if (result == TextToSpeech.SUCCESS) {
                 Log.d(TAG, "Speaking: $text")
                 Result.success(Unit)
@@ -88,56 +89,56 @@ class TextToSpeechManager @Inject constructor(
             Result.failure(e)
         }
     }
-    
+
     /**
      * Stop speaking
      */
     fun stop() {
         tts?.stop()
     }
-    
+
     /**
      * Check if TTS is speaking
      */
     fun isSpeaking(): Boolean {
         return tts?.isSpeaking ?: false
     }
-    
+
     /**
      * Set speech rate (0.5 to 2.0, 1.0 is normal)
      */
     fun setSpeechRate(rate: Float) {
         tts?.setSpeechRate(rate)
     }
-    
+
     /**
      * Set pitch (0.5 to 2.0, 1.0 is normal)
      */
     fun setPitch(pitch: Float) {
         tts?.setPitch(pitch)
     }
-    
+
     /**
      * Get available languages
      */
     fun getAvailableLanguages(): Set<Locale> {
         return tts?.availableLanguages ?: emptySet()
     }
-    
+
     /**
      * Set language
      */
     fun setLanguage(locale: Locale): Int {
         return tts?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
     }
-    
+
     /**
      * Get TTS status updates as Flow
      */
     fun getStatusFlow(): Flow<TTSStatus> {
         return statusChannel.receiveAsFlow()
     }
-    
+
     /**
      * Release TTS resources
      */
@@ -148,25 +149,25 @@ class TextToSpeechManager @Inject constructor(
         isInitialized = false
         statusChannel.close()
     }
-    
+
     private fun setupUtteranceListener() {
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 Log.d(TAG, "Utterance started: $utteranceId")
                 statusChannel.trySend(TTSStatus.Started(utteranceId ?: ""))
             }
-            
+
             override fun onDone(utteranceId: String?) {
                 Log.d(TAG, "Utterance done: $utteranceId")
                 statusChannel.trySend(TTSStatus.Done(utteranceId ?: ""))
             }
-            
+
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 Log.e(TAG, "Utterance error: $utteranceId")
                 statusChannel.trySend(TTSStatus.Error(utteranceId ?: "", "Unknown error"))
             }
-            
+
             override fun onError(utteranceId: String?, errorCode: Int) {
                 Log.e(TAG, "Utterance error: $utteranceId, code: $errorCode")
                 statusChannel.trySend(TTSStatus.Error(utteranceId ?: "", "Error code: $errorCode"))

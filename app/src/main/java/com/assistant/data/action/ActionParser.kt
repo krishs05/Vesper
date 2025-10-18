@@ -13,7 +13,7 @@ class ActionParser @Inject constructor() {
     companion object {
         private const val TAG = "ActionParser"
     }
-    
+
     /**
      * Parse text to extract actions
      * Looks for action patterns in the AI response
@@ -21,46 +21,52 @@ class ActionParser @Inject constructor() {
     fun parseActions(text: String): List<AssistantAction> {
         val actions = mutableListOf<AssistantAction>()
         val lowercaseText = text.lowercase()
-        
+
         // Reminder patterns
         if (lowercaseText.contains("remind") || lowercaseText.contains("reminder")) {
             extractReminderAction(text)?.let { actions.add(it) }
         }
-        
+
         // Note patterns
         if (lowercaseText.contains("note") || lowercaseText.contains("write down")) {
             extractNoteAction(text)?.let { actions.add(it) }
         }
-        
+
         // Calendar patterns
-        if (lowercaseText.contains("calendar") || lowercaseText.contains("event") || lowercaseText.contains("meeting")) {
+        if (lowercaseText.contains("calendar") || lowercaseText.contains("event") || lowercaseText.contains(
+                "meeting"
+            )
+        ) {
             extractCalendarAction(text)?.let { actions.add(it) }
         }
-        
+
         // Message patterns
-        if (lowercaseText.contains("send") || lowercaseText.contains("message") || lowercaseText.contains("text")) {
+        if (lowercaseText.contains("send") || lowercaseText.contains("message") || lowercaseText.contains(
+                "text"
+            )
+        ) {
             extractMessageAction(text)?.let { actions.add(it) }
         }
-        
+
         // Call patterns
         if (lowercaseText.contains("call") || lowercaseText.contains("phone")) {
             extractCallAction(text)?.let { actions.add(it) }
         }
-        
+
         // App launching patterns
         if (lowercaseText.contains("open") || lowercaseText.contains("launch")) {
             extractOpenAppAction(text)?.let { actions.add(it) }
         }
-        
+
         Log.d(TAG, "Parsed ${actions.size} actions from text")
         return actions
     }
-    
+
     private fun extractReminderAction(text: String): AssistantAction.SetReminder? {
         // Simple pattern matching - in production, use more sophisticated NLP
         val reminderPattern = Regex("remind.*?(?:about|to)\\s+([^.]+)")
         val match = reminderPattern.find(text.lowercase())
-        
+
         return match?.let {
             val title = it.groupValues[1].trim()
             AssistantAction.SetReminder(
@@ -70,11 +76,11 @@ class ActionParser @Inject constructor() {
             )
         }
     }
-    
+
     private fun extractNoteAction(text: String): AssistantAction.CreateNote? {
         val notePattern = Regex("note.*?:\\s*([^.]+)")
         val match = notePattern.find(text.lowercase())
-        
+
         return match?.let {
             val content = it.groupValues[1].trim()
             AssistantAction.CreateNote(
@@ -83,11 +89,11 @@ class ActionParser @Inject constructor() {
             )
         }
     }
-    
+
     private fun extractCalendarAction(text: String): AssistantAction.AddCalendarEvent? {
         val eventPattern = Regex("(?:event|meeting).*?(?:called|named|titled)\\s+([^.]+)")
         val match = eventPattern.find(text.lowercase())
-        
+
         return match?.let {
             val title = it.groupValues[1].trim()
             AssistantAction.AddCalendarEvent(
@@ -99,11 +105,11 @@ class ActionParser @Inject constructor() {
             )
         }
     }
-    
+
     private fun extractMessageAction(text: String): AssistantAction.SendMessage? {
         val messagePattern = Regex("(?:send|message|text).*?(?:to)\\s+([\\w\\s]+)")
         val match = messagePattern.find(text.lowercase())
-        
+
         return match?.let {
             val recipient = it.groupValues[1].trim()
             AssistantAction.SendMessage(
@@ -113,11 +119,11 @@ class ActionParser @Inject constructor() {
             )
         }
     }
-    
+
     private fun extractCallAction(text: String): AssistantAction.MakeCall? {
         val callPattern = Regex("call\\s+([\\w\\s]+)")
         val match = callPattern.find(text.lowercase())
-        
+
         return match?.let {
             val contactName = it.groupValues[1].trim()
             AssistantAction.MakeCall(
@@ -126,11 +132,11 @@ class ActionParser @Inject constructor() {
             )
         }
     }
-    
+
     private fun extractOpenAppAction(text: String): AssistantAction.OpenApp? {
         val appPattern = Regex("(?:open|launch)\\s+([\\w\\s]+?)(?:\\s+app)?")
         val match = appPattern.find(text.lowercase())
-        
+
         return match?.let {
             val appName = it.groupValues[1].trim()
             AssistantAction.OpenApp(

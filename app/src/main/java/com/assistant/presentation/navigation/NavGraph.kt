@@ -1,60 +1,49 @@
 package com.assistant.presentation.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.assistant.presentation.chat.ChatScreen
 import com.assistant.presentation.onboarding.OnboardingScreen
+import com.assistant.presentation.settings.ModelManagementScreen
 import com.assistant.presentation.settings.SettingsScreen
 
-/**
- * Navigation routes
- */
-sealed class Screen(val route: String) {
-    data object Onboarding : Screen("onboarding")
-    data object Chat : Screen("chat")
-    data object Settings : Screen("settings")
-}
-
-/**
- * Main navigation graph
- */
 @Composable
-fun NavGraph(
-    navController: NavHostController = rememberNavController(),
-    startDestination: String = Screen.Chat.route
-) {
+fun NavGraph(startDestination: String = NavRoute.Onboarding.path) {
+    val navController = rememberNavController()
+
     NavHost(
         navController = navController,
         startDestination = startDestination
     ) {
-        composable(Screen.Onboarding.route) {
-            OnboardingScreen(
-                onComplete = {
-                    navController.navigate(Screen.Chat.route) {
-                        popUpTo(Screen.Onboarding.route) { inclusive = true }
-                    }
+        composable(NavRoute.Onboarding.path) {
+            OnboardingScreen(onComplete = { 
+                navController.navigate(NavRoute.Chat.path) {
+                    popUpTo(NavRoute.Onboarding.path) { inclusive = true }
                 }
-            )
+            })
         }
-        
-        composable(Screen.Chat.route) {
+        composable(NavRoute.Chat.path) {
             ChatScreen(
-                onNavigateToSettings = {
-                    navController.navigate(Screen.Settings.route)
+                onNavigateToSettings = { navController.navigate(NavRoute.Settings.path) },
+                onNavigateToModelManagement = {
+                    navController.navigate(NavRoute.ModelManagement.path)
                 }
             )
         }
-        
-        composable(Screen.Settings.route) {
+        composable(NavRoute.Settings.path) {
             SettingsScreen(
-                onNavigateBack = {
-                    navController.popBackStack()
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToModelManagement = {
+                    navController.navigate(NavRoute.ModelManagement.path)
                 }
+            )
+        }
+        composable(NavRoute.ModelManagement.path) {
+            ModelManagementScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
     }
 }
-

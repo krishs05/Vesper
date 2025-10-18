@@ -22,13 +22,13 @@ class ActionExecutor @Inject constructor(
     companion object {
         private const val TAG = "ActionExecutor"
     }
-    
+
     /**
      * Execute an action and return the result
      */
     suspend fun execute(action: AssistantAction): ActionResult {
         Log.d(TAG, "Executing action: ${action::class.simpleName}")
-        
+
         return try {
             when (action) {
                 is AssistantAction.SetReminder -> executeSetReminder(action)
@@ -49,7 +49,7 @@ class ActionExecutor @Inject constructor(
             )
         }
     }
-    
+
     private suspend fun executeSetReminder(action: AssistantAction.SetReminder): ActionResult {
         return try {
             reminderManager.setReminder(
@@ -66,7 +66,7 @@ class ActionExecutor @Inject constructor(
             ActionResult(action, false, "Failed to set reminder: ${e.message}")
         }
     }
-    
+
     private fun executeSendMessage(action: AssistantAction.SendMessage): ActionResult {
         // In a real app, this would integrate with messaging APIs
         // For now, we'll just return a success indicator
@@ -76,7 +76,7 @@ class ActionExecutor @Inject constructor(
             message = "Message prepared for ${action.recipient}"
         )
     }
-    
+
     private fun executeOpenApp(action: AssistantAction.OpenApp): ActionResult {
         return try {
             val launched = if (action.packageName.isNotEmpty()) {
@@ -84,7 +84,7 @@ class ActionExecutor @Inject constructor(
             } else {
                 appLauncher.launchAppByName(action.appName)
             }
-            
+
             if (launched) {
                 ActionResult(action, true, "Opened ${action.appName}")
             } else {
@@ -94,7 +94,7 @@ class ActionExecutor @Inject constructor(
             ActionResult(action, false, "Failed to open app: ${e.message}")
         }
     }
-    
+
     private suspend fun executeCreateNote(action: AssistantAction.CreateNote): ActionResult {
         return try {
             val note = notesDataSource.createNote(
@@ -111,7 +111,7 @@ class ActionExecutor @Inject constructor(
             ActionResult(action, false, "Failed to create note: ${e.message}")
         }
     }
-    
+
     private fun executeAddCalendarEvent(action: AssistantAction.AddCalendarEvent): ActionResult {
         // In a real app, this would use CalendarContract to add events
         // Requires WRITE_CALENDAR permission
@@ -121,7 +121,7 @@ class ActionExecutor @Inject constructor(
             message = "Calendar event prepared: ${action.title}"
         )
     }
-    
+
     private fun executeSearchContacts(action: AssistantAction.SearchContacts): ActionResult {
         return ActionResult(
             action = action,
@@ -129,7 +129,7 @@ class ActionExecutor @Inject constructor(
             message = "Searching contacts for: ${action.query}"
         )
     }
-    
+
     private fun executeMakeCall(action: AssistantAction.MakeCall): ActionResult {
         // In a real app, this would use Intent.ACTION_CALL
         // Requires CALL_PHONE permission

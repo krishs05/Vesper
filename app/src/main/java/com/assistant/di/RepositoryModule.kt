@@ -16,13 +16,13 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
-    
+
     @Binds
     @Singleton
     abstract fun bindConversationRepository(
         impl: ConversationRepositoryImpl
     ): ConversationRepository
-    
+
     @Binds
     @Singleton
     abstract fun bindEmbeddingRepository(

@@ -24,20 +24,20 @@ class ContactsDataSource @Inject constructor(
     companion object {
         private const val TAG = "ContactsDataSource"
     }
-    
+
     /**
      * Retrieve all contacts
      */
     suspend fun getContacts(): List<Contact> = withContext(Dispatchers.IO) {
         val contacts = mutableListOf<Contact>()
-        
+
         try {
             val projection = arrayOf(
                 ContactsContract.Contacts._ID,
                 ContactsContract.Contacts.DISPLAY_NAME,
                 ContactsContract.Contacts.HAS_PHONE_NUMBER
             )
-            
+
             context.contentResolver.query(
                 ContactsContract.Contacts.CONTENT_URI,
                 projection,
@@ -46,17 +46,19 @@ class ContactsDataSource @Inject constructor(
                 "${ContactsContract.Contacts.DISPLAY_NAME} ASC"
             )?.use { cursor ->
                 val idColumn = cursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID)
-                val nameColumn = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
-                val hasPhoneColumn = cursor.getColumnIndexOrThrow(ContactsContract.Contacts.HAS_PHONE_NUMBER)
-                
+                val nameColumn =
+                    cursor.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME)
+                val hasPhoneColumn =
+                    cursor.getColumnIndexOrThrow(ContactsContract.Contacts.HAS_PHONE_NUMBER)
+
                 while (cursor.moveToNext()) {
                     val contactId = cursor.getString(idColumn)
                     val name = cursor.getString(nameColumn)
                     val hasPhone = cursor.getInt(hasPhoneColumn) > 0
-                    
+
                     val phoneNumbers = if (hasPhone) getPhoneNumbers(contactId) else emptyList()
                     val emailAddresses = getEmailAddresses(contactId)
-                    
+
                     contacts.add(
                         Contact(
                             id = contactId,
@@ -72,10 +74,10 @@ class ContactsDataSource @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Error querying contacts", e)
         }
-        
+
         contacts
     }
-    
+
     /**
      * Search contacts by name
      */
@@ -83,18 +85,18 @@ class ContactsDataSource @Inject constructor(
         val contacts = getContacts()
         contacts.filter { it.name.contains(query, ignoreCase = true) }
     }
-    
+
     /**
      * Index contacts for semantic search
      */
     suspend fun indexContacts() = withContext(Dispatchers.IO) {
         try {
             val contacts = getContacts()
-            
+
             for (contact in contacts) {
                 val content = buildContactContent(contact)
                 val embeddingResult = embeddingGenerator.generateEmbedding(content)
-                
+
                 embeddingResult.onSuccess { embedding ->
                     embeddingRepository.storeEmbedding(
                         sourceType = ContextSource.CONTACTS,
@@ -108,16 +110,16 @@ class ContactsDataSource @Inject constructor(
                     )
                 }
             }
-            
+
             Log.d(TAG, "Indexed ${contacts.size} contacts")
         } catch (e: Exception) {
             Log.e(TAG, "Error indexing contacts", e)
         }
     }
-    
+
     private fun getPhoneNumbers(contactId: String): List<String> {
         val phoneNumbers = mutableListOf<String>()
-        
+
         try {
             context.contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -126,7 +128,8 @@ class ContactsDataSource @Inject constructor(
                 arrayOf(contactId),
                 null
             )?.use { cursor ->
-                val numberColumn = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                val numberColumn =
+                    cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
                 while (cursor.moveToNext()) {
                     phoneNumbers.add(cursor.getString(numberColumn))
                 }
@@ -134,13 +137,13 @@ class ContactsDataSource @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Error getting phone numbers", e)
         }
-        
+
         return phoneNumbers
     }
-    
+
     private fun getEmailAddresses(contactId: String): List<String> {
         val emails = mutableListOf<String>()
-        
+
         try {
             context.contentResolver.query(
                 ContactsContract.CommonDataKinds.Email.CONTENT_URI,
@@ -149,7 +152,8 @@ class ContactsDataSource @Inject constructor(
                 arrayOf(contactId),
                 null
             )?.use { cursor ->
-                val emailColumn = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Email.ADDRESS)
+                val emailColumn =
+                    cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Email.ADDRESS)
                 while (cursor.moveToNext()) {
                     emails.add(cursor.getString(emailColumn))
                 }
@@ -157,10 +161,10 @@ class ContactsDataSource @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Error getting email addresses", e)
         }
-        
+
         return emails
     }
-    
+
     private fun buildContactContent(contact: Contact): String {
         return buildString {
             append("Contact: ${contact.name}")

@@ -16,14 +16,14 @@ data class ConversationContext(
     fun getRecentMessages(): List<Message> {
         return messages.takeLast(contextWindow)
     }
-    
+
     /**
      * Check if token limit is approaching
      */
     fun isApproachingTokenLimit(): Boolean {
         return totalTokens > (maxTokens * 0.8)
     }
-    
+
     /**
      * Add a new message to context
      */
@@ -33,7 +33,7 @@ data class ConversationContext(
             totalTokens = totalTokens + estimateTokens(message.content)
         )
     }
-    
+
     private fun estimateTokens(text: String): Int {
         // Rough estimation: ~4 characters per token
         return text.length / 4

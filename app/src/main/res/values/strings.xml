@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Vesper</string>
-    
+
     <!-- Chat Screen -->
     <string name="chat_input_hint">Type a message…</string>
     <string name="voice_input">Voice input</string>
     <string name="send_message">Send message</string>
     <string name="listening">Listening…</string>
     <string name="ai_thinking">Thinking…</string>
-    
+
     <!-- Settings Screen -->
     <string name="settings_title">Settings</string>
     <string name="voice_settings">Voice Settings</string>
@@ -17,7 +17,7 @@
     <string name="permissions">Permissions</string>
     <string name="clear_history">Clear Chat History</string>
     <string name="export_data">Export Data</string>
-    
+
     <!-- Onboarding -->
     <string name="onboarding_title">Welcome to Vesper</string>
     <string name="onboarding_subtitle">Your personal companion, powered by AI</string>
@@ -26,19 +26,19 @@
     <string name="onboarding_feature_3">Execute actions with natural language</string>
     <string name="get_started">Get Started</string>
     <string name="grant_permissions">Grant Permissions</string>
-    
+
     <!-- Permissions -->
     <string name="permission_microphone_rationale">Microphone access is needed for voice input</string>
     <string name="permission_calendar_rationale">Calendar access allows the assistant to help with your schedule</string>
     <string name="permission_contacts_rationale">Contacts access helps the assistant with communication tasks</string>
     <string name="permission_notifications_rationale">Notifications keep you informed of proactive suggestions</string>
-    
+
     <!-- Errors -->
     <string name="error_generic">Something went wrong. Please try again.</string>
     <string name="error_ai_unavailable">AI model is not available on this device</string>
     <string name="error_microphone">Microphone is not available</string>
     <string name="error_permission_denied">Permission denied</string>
-    
+
     <!-- Actions -->
     <string name="retry">Retry</string>
     <string name="cancel">Cancel</string>

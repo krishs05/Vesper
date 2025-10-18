@@ -22,7 +22,7 @@ class EmbeddingRepositoryImpl @Inject constructor(
     private val embeddingDao: EmbeddingDao,
     private val embeddingGenerator: EmbeddingGenerator
 ) : EmbeddingRepository {
-    
+
     override suspend fun storeEmbedding(
         sourceType: ContextSource,
         sourceId: String,
@@ -41,7 +41,7 @@ class EmbeddingRepositoryImpl @Inject constructor(
             embeddingDao.insertEmbedding(entity)
         }
     }
-    
+
     override suspend fun searchSimilar(
         queryEmbedding: FloatArray,
         topK: Int,
@@ -55,12 +55,12 @@ class EmbeddingRepositoryImpl @Inject constructor(
         } else {
             embeddingDao.getAllEmbeddings()
         }
-        
+
         // Calculate similarities and sort
         val similarities = embeddings.map { entity ->
             val storedEmbedding = entity.embeddingBlob.toFloatArray()
             val similarity = embeddingGenerator.cosineSimilarity(queryEmbedding, storedEmbedding)
-            
+
             RetrievedContext(
                 source = ContextSource.valueOf(entity.sourceType),
                 content = entity.content,
@@ -68,28 +68,28 @@ class EmbeddingRepositoryImpl @Inject constructor(
                 metadata = parseMetadata(entity.metadata)
             )
         }
-        
+
         // Return top K results
         similarities
             .sortedByDescending { it.relevanceScore }
             .take(topK)
     }
-    
+
     override suspend fun deleteEmbeddingsBySource(sourceType: ContextSource) {
         embeddingDao.deleteEmbeddingsBySource(sourceType.name)
     }
-    
+
     override suspend fun clearAllEmbeddings() {
         embeddingDao.deleteAllEmbeddings()
     }
-    
+
     override suspend fun getEmbeddingCount(): Int {
         return embeddingDao.getEmbeddingCount()
     }
-    
+
     private fun parseMetadata(metadataString: String?): Map<String, String> {
         if (metadataString.isNullOrBlank()) return emptyMap()
-        
+
         return metadataString.split(",")
             .mapNotNull { pair ->
                 val parts = pair.split("=")

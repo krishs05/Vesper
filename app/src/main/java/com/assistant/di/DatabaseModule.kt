@@ -19,7 +19,7 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
-    
+
     @Provides
     @Singleton
     fun provideAssistantDatabase(
@@ -33,17 +33,17 @@ object DatabaseModule {
             .fallbackToDestructiveMigration()
             .build()
     }
-    
+
     @Provides
     fun provideConversationDao(database: AssistantDatabase): ConversationDao {
         return database.conversationDao()
     }
-    
+
     @Provides
     fun provideEmbeddingDao(database: AssistantDatabase): EmbeddingDao {
         return database.embeddingDao()
     }
-    
+
     @Provides
     fun provideUserContextDao(database: AssistantDatabase): UserContextDao {
         return database.userContextDao()

@@ -15,21 +15,21 @@ class SpeakTextUseCase @Inject constructor(
     suspend operator fun invoke(text: String): Result<Unit> {
         return ttsManager.speak(text)
     }
-    
+
     /**
      * Stop speaking
      */
     fun stop() {
         ttsManager.stop()
     }
-    
+
     /**
      * Check if TTS is currently speaking
      */
     fun isSpeaking(): Boolean {
         return ttsManager.isSpeaking()
     }
-    
+
     /**
      * Set speech rate
      */

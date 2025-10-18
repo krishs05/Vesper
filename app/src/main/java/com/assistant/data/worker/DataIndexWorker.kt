@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
-import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
 import com.assistant.data.datasource.CalendarDataSource
 import com.assistant.data.datasource.ContactsDataSource
@@ -24,18 +23,18 @@ class DataIndexWorker @AssistedInject constructor(
     private val contactsDataSource: ContactsDataSource,
     private val notesDataSource: NotesDataSource
 ) : CoroutineWorker(context, workerParams) {
-    
+
     companion object {
         private const val TAG = "DataIndexWorker"
         const val WORK_NAME = "data_index_work"
     }
-    
-    override suspend fun doWork(): ListenableWorker.Result {
+
+    override suspend fun doWork(): Result {
         Log.d(TAG, "Starting data indexing...")
-        
+
         return try {
             val indexType = inputData.getString("index_type") ?: "all"
-            
+
             when (indexType) {
                 "calendar" -> indexCalendar()
                 "contacts" -> indexContacts()
@@ -45,21 +44,21 @@ class DataIndexWorker @AssistedInject constructor(
                     Log.w(TAG, "Unknown index type: $indexType")
                 }
             }
-            
+
             Log.d(TAG, "Data indexing completed successfully")
-            ListenableWorker.Result.success()
+            Result.success()
         } catch (e: Exception) {
             Log.e(TAG, "Error during data indexing", e)
-            ListenableWorker.Result.retry()
+            Result.retry()
         }
     }
-    
+
     private suspend fun indexAll() {
         indexCalendar()
         indexContacts()
         indexNotes()
     }
-    
+
     private suspend fun indexCalendar() {
         try {
             Log.d(TAG, "Indexing calendar events...")
@@ -68,7 +67,7 @@ class DataIndexWorker @AssistedInject constructor(
             Log.e(TAG, "Failed to index calendar", e)
         }
     }
-    
+
     private suspend fun indexContacts() {
         try {
             Log.d(TAG, "Indexing contacts...")
@@ -77,7 +76,7 @@ class DataIndexWorker @AssistedInject constructor(
             Log.e(TAG, "Failed to index contacts", e)
         }
     }
-    
+
     private suspend fun indexNotes() {
         try {
             Log.d(TAG, "Indexing notes...")

@@ -23,34 +23,36 @@ class ProactiveSuggestionWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val generateSuggestionUseCase: GenerateSuggestionUseCase
 ) : CoroutineWorker(context, workerParams) {
-    
+
     companion object {
         private const val TAG = "ProactiveSuggestionWorker"
         private const val CHANNEL_ID = "proactive_suggestions"
         private const val NOTIFICATION_ID = 1001
         const val WORK_NAME = "proactive_suggestion_work"
     }
-    
+
     override suspend fun doWork(): ListenableWorkerResult {
         Log.d(TAG, "Generating proactive suggestion...")
-        
+
         return try {
             val suggestionType = inputData.getString("suggestion_type") ?: "contextual"
-            
+
             val suggestionResult = when (suggestionType) {
                 "morning" -> generateSuggestionUseCase.generateMorningBriefing()
                 else -> generateSuggestionUseCase.generateContextualSuggestion()
             }
-            
+
             when (suggestionResult) {
                 is com.assistant.domain.model.Result.Success -> {
                     showNotification(suggestionResult.data)
                     ListenableWorkerResult.success()
                 }
+
                 is com.assistant.domain.model.Result.Error -> {
                     Log.e(TAG, "Failed to generate suggestion", suggestionResult.exception)
                     ListenableWorkerResult.failure()
                 }
+
                 else -> ListenableWorkerResult.failure()
             }
         } catch (e: Exception) {
@@ -58,13 +60,14 @@ class ProactiveSuggestionWorker @AssistedInject constructor(
             ListenableWorkerResult.failure()
         }
     }
-    
+
     private fun showNotification(suggestion: String) {
-        val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        
+        val notificationManager =
+            applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
         // Create notification channel for Android O and above
         createNotificationChannel(notificationManager)
-        
+
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("AI Assistant Suggestion")
@@ -73,10 +76,10 @@ class ProactiveSuggestionWorker @AssistedInject constructor(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .build()
-        
+
         notificationManager.notify(NOTIFICATION_ID, notification)
     }
-    
+
     private fun createNotificationChannel(notificationManager: NotificationManager) {
         val channel = NotificationChannel(
             CHANNEL_ID,

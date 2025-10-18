@@ -7,13 +7,16 @@ import com.assistant.data.voice.SpeechRecognitionResult
 import com.assistant.domain.model.Message
 import com.assistant.domain.model.Result
 import com.assistant.domain.repository.ConversationRepository
-import com.assistant.domain.usecase.SendMessageUseCase
 import com.assistant.domain.usecase.SendMessageResult
+import com.assistant.domain.usecase.SendMessageUseCase
 import com.assistant.domain.usecase.SpeakTextUseCase
 import com.assistant.domain.usecase.TranscribeAudioUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -27,21 +30,21 @@ class ChatViewModel @Inject constructor(
     private val speakTextUseCase: SpeakTextUseCase,
     private val conversationRepository: ConversationRepository
 ) : ViewModel() {
-    
+
     companion object {
         private const val TAG = "ChatViewModel"
     }
-    
+
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state.asStateFlow()
-    
+
     private val _effects = Channel<ChatEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
-    
+
     init {
         loadMessages()
     }
-    
+
     fun handleIntent(intent: ChatIntent) {
         when (intent) {
             is ChatIntent.UpdateInputText -> updateInputText(intent.text)
@@ -54,21 +57,21 @@ class ChatViewModel @Inject constructor(
             is ChatIntent.ToggleSpeech -> toggleSpeech(intent.message)
         }
     }
-    
+
     private fun updateInputText(text: String) {
         _state.value = _state.value.copy(inputText = text)
     }
-    
+
     private fun sendMessage(message: String) {
         if (message.isBlank()) return
-        
+
         viewModelScope.launch {
             _state.value = _state.value.copy(
                 inputText = "",
                 isLoading = true,
                 error = null
             )
-            
+
             sendMessageUseCase(
                 userMessage = message,
                 conversationHistory = _state.value.messages
@@ -77,9 +80,11 @@ class ChatViewModel @Inject constructor(
                     is Result.Loading -> {
                         _state.value = _state.value.copy(isLoading = true)
                     }
+
                     is Result.Success -> {
                         handleSendMessageResult(result.data)
                     }
+
                     is Result.Error -> {
                         _state.value = _state.value.copy(
                             isLoading = false,
@@ -91,19 +96,21 @@ class ChatViewModel @Inject constructor(
             }
         }
     }
-    
+
     private suspend fun handleSendMessageResult(result: SendMessageResult) {
         when (result) {
             is SendMessageResult.UserMessageSaved -> {
                 loadMessages()
                 _effects.send(ChatEffect.ScrollToBottom)
             }
+
             is SendMessageResult.StreamingChunk -> {
                 _state.value = _state.value.copy(
                     streamingMessageId = result.messageId
                 )
                 updateStreamingMessage(result.messageId, result.fullText)
             }
+
             is SendMessageResult.Complete -> {
                 _state.value = _state.value.copy(
                     isLoading = false,
@@ -111,33 +118,33 @@ class ChatViewModel @Inject constructor(
                 )
                 loadMessages()
                 _effects.send(ChatEffect.ScrollToBottom)
-                
+
                 // Speak the response
                 speakTextUseCase(result.assistantMessage.content)
             }
         }
     }
-    
+
     private fun updateStreamingMessage(messageId: String, text: String) {
         val currentMessages = _state.value.messages.toMutableList()
         val existingIndex = currentMessages.indexOfFirst { it.id == messageId }
-        
+
         val streamingMessage = Message(
             id = messageId,
             content = text,
             role = com.assistant.domain.model.MessageRole.ASSISTANT,
             isStreaming = true
         )
-        
+
         if (existingIndex >= 0) {
             currentMessages[existingIndex] = streamingMessage
         } else {
             currentMessages.add(streamingMessage)
         }
-        
+
         _state.value = _state.value.copy(messages = currentMessages)
     }
-    
+
     private fun startVoiceInput() {
         if (!transcribeAudioUseCase.isAvailable()) {
             viewModelScope.launch {
@@ -145,27 +152,31 @@ class ChatViewModel @Inject constructor(
             }
             return
         }
-        
+
         viewModelScope.launch {
             _state.value = _state.value.copy(
                 isListening = true,
                 partialTranscript = null
             )
-            
+
             transcribeAudioUseCase().collect { result ->
                 when (result) {
                     is SpeechRecognitionResult.ReadyForSpeech -> {
                         Log.d(TAG, "Ready for speech")
                     }
+
                     is SpeechRecognitionResult.BeginningOfSpeech -> {
                         Log.d(TAG, "Speech started")
                     }
+
                     is SpeechRecognitionResult.RmsChanged -> {
                         _state.value = _state.value.copy(voiceAmplitude = result.rmsdB)
                     }
+
                     is SpeechRecognitionResult.PartialResults -> {
                         _state.value = _state.value.copy(partialTranscript = result.text)
                     }
+
                     is SpeechRecognitionResult.Results -> {
                         _state.value = _state.value.copy(
                             isListening = false,
@@ -175,9 +186,11 @@ class ChatViewModel @Inject constructor(
                         // Auto-send the transcribed text
                         sendMessage(result.text)
                     }
+
                     is SpeechRecognitionResult.EndOfSpeech -> {
                         _state.value = _state.value.copy(isListening = false)
                     }
+
                     is SpeechRecognitionResult.Error -> {
                         _state.value = _state.value.copy(
                             isListening = false,
@@ -190,7 +203,7 @@ class ChatViewModel @Inject constructor(
             }
         }
     }
-    
+
     private fun stopVoiceInput() {
         transcribeAudioUseCase.stop()
         _state.value = _state.value.copy(
@@ -198,7 +211,7 @@ class ChatViewModel @Inject constructor(
             partialTranscript = null
         )
     }
-    
+
     private fun cancelVoiceInput() {
         transcribeAudioUseCase.cancel()
         _state.value = _state.value.copy(
@@ -207,7 +220,7 @@ class ChatViewModel @Inject constructor(
             partialTranscript = null
         )
     }
-    
+
     private fun toggleSpeech(message: Message) {
         viewModelScope.launch {
             if (speakTextUseCase.isSpeaking()) {
@@ -220,11 +233,11 @@ class ChatViewModel @Inject constructor(
             }
         }
     }
-    
+
     private fun clearError() {
         _state.value = _state.value.copy(error = null)
     }
-    
+
     private fun loadMessages() {
         viewModelScope.launch {
             conversationRepository.getRecentMessages(50).collect { messages ->

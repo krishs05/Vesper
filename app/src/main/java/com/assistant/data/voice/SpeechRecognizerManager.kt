@@ -24,17 +24,17 @@ class SpeechRecognizerManager @Inject constructor(
     companion object {
         private const val TAG = "SpeechRecognizerManager"
     }
-    
+
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
-    
+
     /**
      * Check if speech recognition is available
      */
     fun isAvailable(): Boolean {
         return SpeechRecognizer.isRecognitionAvailable(context)
     }
-    
+
     /**
      * Start listening for speech
      * Returns a Flow emitting recognition results
@@ -45,45 +45,45 @@ class SpeechRecognizerManager @Inject constructor(
             close()
             return@callbackFlow
         }
-        
+
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
-        
+
         val recognitionListener = object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 Log.d(TAG, "Ready for speech")
                 trySend(SpeechRecognitionResult.ReadyForSpeech)
             }
-            
+
             override fun onBeginningOfSpeech() {
                 Log.d(TAG, "Beginning of speech")
                 trySend(SpeechRecognitionResult.BeginningOfSpeech)
             }
-            
+
             override fun onRmsChanged(rmsdB: Float) {
                 // Voice activity detection - emit volume level
                 trySend(SpeechRecognitionResult.RmsChanged(rmsdB))
             }
-            
+
             override fun onBufferReceived(buffer: ByteArray?) {
                 // Not used
             }
-            
+
             override fun onEndOfSpeech() {
                 Log.d(TAG, "End of speech")
                 trySend(SpeechRecognitionResult.EndOfSpeech)
             }
-            
+
             override fun onError(error: Int) {
                 val errorMessage = getErrorMessage(error)
                 Log.e(TAG, "Recognition error: $errorMessage")
                 trySend(SpeechRecognitionResult.Error(errorMessage))
                 close()
             }
-            
+
             override fun onResults(results: Bundle?) {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
-                
+
                 if (!matches.isNullOrEmpty()) {
                     Log.d(TAG, "Recognition result: ${matches[0]}")
                     trySend(
@@ -96,36 +96,40 @@ class SpeechRecognizerManager @Inject constructor(
                 }
                 close()
             }
-            
+
             override fun onPartialResults(partialResults: Bundle?) {
-                val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val matches =
+                    partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 if (!matches.isNullOrEmpty()) {
                     Log.d(TAG, "Partial result: ${matches[0]}")
                     trySend(SpeechRecognitionResult.PartialResults(matches[0]))
                 }
             }
-            
+
             override fun onEvent(eventType: Int, params: Bundle?) {
                 // Not used
             }
         }
-        
+
         speechRecognizer?.setRecognitionListener(recognitionListener)
-        
+
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         }
-        
+
         isListening = true
         speechRecognizer?.startListening(intent)
-        
+
         awaitClose {
             stopListening()
         }
     }
-    
+
     /**
      * Stop listening
      */
@@ -135,7 +139,7 @@ class SpeechRecognizerManager @Inject constructor(
             isListening = false
         }
     }
-    
+
     /**
      * Cancel recognition
      */
@@ -145,7 +149,7 @@ class SpeechRecognizerManager @Inject constructor(
             isListening = false
         }
     }
-    
+
     /**
      * Release resources
      */
@@ -154,7 +158,7 @@ class SpeechRecognizerManager @Inject constructor(
         speechRecognizer = null
         isListening = false
     }
-    
+
     private fun getErrorMessage(error: Int): String {
         return when (error) {
             SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
@@ -185,6 +189,7 @@ sealed class SpeechRecognitionResult {
         val confidence: Float,
         val alternatives: List<String>
     ) : SpeechRecognitionResult()
+
     data class Error(val message: String) : SpeechRecognitionResult()
 }
 

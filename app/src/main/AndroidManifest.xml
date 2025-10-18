@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
-    
+
     <!-- Query intents for app launching -->
     <queries>
         <intent>
@@ -32,30 +32,22 @@
         android:theme="@style/Theme.AIAssistant"
         tools:targetApi="31">
 
-        <!-- SplashActivity - Entry point with animated splash screen -->
+        <!-- MainActivity - Main application UI with splash screen -->
         <activity
-            android:name=".SplashActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:theme="@style/Theme.Vesper.Splash"
-            android:hardwareAccelerated="true"
-            android:screenOrientation="portrait">
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- MainActivity - Main application UI -->
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AIAssistant"
-            android:windowSoftInputMode="adjustResize" />
-        
         <!-- WorkManager initialization -->
         <provider
             android:name="androidx.startup.InitializationProvider"
-            android.authorities="${applicationId}.androidx-startup"
+            android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
             tools:node="merge">
             <meta-data

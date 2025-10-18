@@ -9,7 +9,7 @@ import javax.inject.Inject
  * Use case for building prompts with context and history
  */
 class BuildPromptUseCase @Inject constructor() {
-    
+
     companion object {
         private val DEFAULT_SYSTEM_PROMPT = """
             You are an intelligent personal assistant with access to the user's calendar, contacts, and notes.
@@ -25,7 +25,7 @@ class BuildPromptUseCase @Inject constructor() {
             Use the retrieved context when relevant to provide accurate information.
         """.trimIndent()
     }
-    
+
     /**
      * Build an AI request with full context
      */
@@ -46,7 +46,7 @@ class BuildPromptUseCase @Inject constructor() {
             maxTokens = maxTokens
         )
     }
-    
+
     /**
      * Build a simplified prompt without history
      */

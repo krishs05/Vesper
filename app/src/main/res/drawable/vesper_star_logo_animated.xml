@@ -22,46 +22,46 @@
                     android:fillAlpha="0"
                     android:trimPathStart="0"
                     android:trimPathEnd="0"
-                    android:trimPathOffset="0"/>
-                
+                    android:trimPathOffset="0" />
+
                 <!-- Inner woven elements (filled after animation) -->
                 <path
                     android:name="star_inner"
                     android:fillColor="#CBC3DF"
                     android:fillAlpha="0"
                     android:pathData="M60,39 L66.7,55.6 L80,57.8 L70,68.9 L72.2,83.3 L60,74.4 L47.8,83.3 L50,68.9 L40,57.8 L53.3,55.6 Z" />
-                
+
                 <!-- Woven layers (filled after animation) -->
                 <path
                     android:name="weave_1"
                     android:fillColor="#CDC4DF"
                     android:fillAlpha="0"
                     android:pathData="M54.5,47 L60,53.3 L65.5,47 L67.8,55.6 L60,60 L52.2,55.6 Z" />
-                
+
                 <path
                     android:name="weave_2"
                     android:fillColor="#C6BDE2"
                     android:fillAlpha="0"
                     android:pathData="M60,55.6 L65.5,62.2 L67.8,71.1 L60,66.7 L52.2,71.1 L54.5,62.2 Z" />
-                
+
                 <path
                     android:name="weave_3"
                     android:fillColor="#C4BCE0"
                     android:fillAlpha="0"
                     android:pathData="M66.7,57.8 L75.6,60 L71.1,66.7 L66.7,64.4 Z" />
-                
+
                 <path
                     android:name="weave_4"
                     android:fillColor="#C8C1DD"
                     android:fillAlpha="0"
                     android:pathData="M53.3,57.8 L44.4,60 L48.9,66.7 L53.3,64.4 Z" />
-                
+
                 <path
                     android:name="weave_5"
                     android:fillColor="#C1B9E0"
                     android:fillAlpha="0"
                     android:pathData="M60,71.1 L55.6,80 L60,77.8 L64.4,80 Z" />
-                
+
                 <path
                     android:name="weave_detail"
                     android:fillColor="#C6BEDF"
@@ -80,7 +80,7 @@
                 android:valueFrom="0"
                 android:valueTo="1"
                 android:interpolator="@android:interpolator/fast_out_slow_in"
-                android:valueType="floatType"/>
+                android:valueType="floatType" />
         </aapt:attr>
     </target>
 
@@ -94,7 +94,7 @@
                     android:duration="1600"
                     android:valueFrom="0"
                     android:valueTo="0"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
                 <!-- Fade in fill -->
                 <objectAnimator
                     android:propertyName="fillAlpha"
@@ -102,7 +102,7 @@
                     android:valueFrom="0"
                     android:valueTo="1"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
@@ -116,14 +116,14 @@
                     android:duration="1600"
                     android:valueFrom="0"
                     android:valueTo="0"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
                 <objectAnimator
                     android:propertyName="fillAlpha"
                     android:duration="400"
                     android:valueFrom="0"
                     android:valueTo="1"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
@@ -137,14 +137,14 @@
                     android:duration="1600"
                     android:valueFrom="0"
                     android:valueTo="0"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
                 <objectAnimator
                     android:propertyName="fillAlpha"
                     android:duration="400"
                     android:valueFrom="0"
                     android:valueTo="1"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
@@ -157,14 +157,14 @@
                     android:duration="1600"
                     android:valueFrom="0"
                     android:valueTo="0"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
                 <objectAnimator
                     android:propertyName="fillAlpha"
                     android:duration="400"
                     android:valueFrom="0"
                     android:valueTo="1"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
@@ -177,14 +177,14 @@
                     android:duration="1600"
                     android:valueFrom="0"
                     android:valueTo="0"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
                 <objectAnimator
                     android:propertyName="fillAlpha"
                     android:duration="400"
                     android:valueFrom="0"
                     android:valueTo="1"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
@@ -197,14 +197,14 @@
                     android:duration="1600"
                     android:valueFrom="0"
                     android:valueTo="0"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
                 <objectAnimator
                     android:propertyName="fillAlpha"
                     android:duration="400"
                     android:valueFrom="0"
                     android:valueTo="1"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
@@ -217,14 +217,14 @@
                     android:duration="1600"
                     android:valueFrom="0"
                     android:valueTo="0"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
                 <objectAnimator
                     android:propertyName="fillAlpha"
                     android:duration="400"
                     android:valueFrom="0"
                     android:valueTo="1"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>
@@ -237,14 +237,14 @@
                     android:duration="1600"
                     android:valueFrom="0"
                     android:valueTo="0"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
                 <objectAnimator
                     android:propertyName="fillAlpha"
                     android:duration="400"
                     android:valueFrom="0"
                     android:valueTo="0.7"
                     android:interpolator="@android:interpolator/fast_out_slow_in"
-                    android:valueType="floatType"/>
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>

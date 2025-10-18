@@ -10,7 +10,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
-import java.util.*
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,7 +27,7 @@ class CalendarDataSource @Inject constructor(
     companion object {
         private const val TAG = "CalendarDataSource"
     }
-    
+
     /**
      * Retrieve calendar events within a time range
      */
@@ -35,7 +36,7 @@ class CalendarDataSource @Inject constructor(
         endTime: Long = System.currentTimeMillis() + (30L * 24 * 60 * 60 * 1000) // 30 days
     ): List<CalendarEvent> = withContext(Dispatchers.IO) {
         val events = mutableListOf<CalendarEvent>()
-        
+
         try {
             val projection = arrayOf(
                 CalendarContract.Events._ID,
@@ -45,10 +46,11 @@ class CalendarDataSource @Inject constructor(
                 CalendarContract.Events.DTEND,
                 CalendarContract.Events.EVENT_LOCATION
             )
-            
-            val selection = "(${CalendarContract.Events.DTSTART} >= ? AND ${CalendarContract.Events.DTSTART} <= ?)"
+
+            val selection =
+                "(${CalendarContract.Events.DTSTART} >= ? AND ${CalendarContract.Events.DTSTART} <= ?)"
             val selectionArgs = arrayOf(startTime.toString(), endTime.toString())
-            
+
             context.contentResolver.query(
                 CalendarContract.Events.CONTENT_URI,
                 projection,
@@ -62,7 +64,7 @@ class CalendarDataSource @Inject constructor(
                 val startColumn = cursor.getColumnIndexOrThrow(CalendarContract.Events.DTSTART)
                 val endColumn = cursor.getColumnIndexOrThrow(CalendarContract.Events.DTEND)
                 val locationColumn = cursor.getColumnIndex(CalendarContract.Events.EVENT_LOCATION)
-                
+
                 while (cursor.moveToNext()) {
                     events.add(
                         CalendarEvent(
@@ -81,21 +83,21 @@ class CalendarDataSource @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Error querying calendar", e)
         }
-        
+
         events
     }
-    
+
     /**
      * Index calendar events for semantic search
      */
     suspend fun indexEvents() = withContext(Dispatchers.IO) {
         try {
             val events = getEvents()
-            
+
             for (event in events) {
                 val content = buildEventContent(event)
                 val embeddingResult = embeddingGenerator.generateEmbedding(content)
-                
+
                 embeddingResult.onSuccess { embedding ->
                     embeddingRepository.storeEmbedding(
                         sourceType = ContextSource.CALENDAR,
@@ -109,13 +111,13 @@ class CalendarDataSource @Inject constructor(
                     )
                 }
             }
-            
+
             Log.d(TAG, "Indexed ${events.size} calendar events")
         } catch (e: Exception) {
             Log.e(TAG, "Error indexing calendar events", e)
         }
     }
-    
+
     private fun buildEventContent(event: CalendarEvent): String {
         val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault())
         return buildString {

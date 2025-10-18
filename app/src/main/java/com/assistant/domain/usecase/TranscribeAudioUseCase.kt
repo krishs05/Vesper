@@ -17,21 +17,21 @@ class TranscribeAudioUseCase @Inject constructor(
     operator fun invoke(): Flow<SpeechRecognitionResult> {
         return speechRecognizerManager.startListening()
     }
-    
+
     /**
      * Stop listening
      */
     fun stop() {
         speechRecognizerManager.stopListening()
     }
-    
+
     /**
      * Cancel recognition
      */
     fun cancel() {
         speechRecognizerManager.cancel()
     }
-    
+
     /**
      * Check if speech recognition is available
      */

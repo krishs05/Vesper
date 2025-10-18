@@ -25,7 +25,7 @@ abstract class AssistantDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
     abstract fun embeddingDao(): EmbeddingDao
     abstract fun userContextDao(): UserContextDao
-    
+
     companion object {
         const val DATABASE_NAME = "assistant_database"
     }

@@ -16,7 +16,7 @@ class GenerateEmbeddingUseCase @Inject constructor(
             onFailure = { Result.Error(it as Throwable, "Failed to generate embedding") }
         )
     }
-    
+
     suspend fun generateBatch(texts: List<String>): Result<List<FloatArray>> {
         return embeddingGenerator.generateEmbeddings(texts).fold(
             onSuccess = { Result.Success(it) },

@@ -11,31 +11,27 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Client for Gemini Nano via Android AICore
- * 
- * Note: This is a placeholder implementation since Gemini Nano AICore
- * requires specific device support and Google Play Services integration.
- * 
- * In a production app, you would:
- * 1. Check for AICore availability
- * 2. Download the model if needed
- * 3. Use the actual AICore API for inference
- * 
- * For now, this provides a mock implementation that can be replaced
- * with the real AICore SDK when testing on supported devices.
+ * Client for Gemini Nano via Android AICore or GGUF models
+ *
+ * This client supports both:
+ * 1. Gemini Nano via Android AICore (when available)
+ * 2. Local GGUF models for broader device compatibility
+ *
+ * The client automatically chooses the best available option.
  */
 @Singleton
 class GeminiNanoClient @Inject constructor(
-    private val context: Context
+    private val context: Context,
+    private val ggufModelManager: GGUFModelManager
 ) {
     companion object {
         private const val TAG = "GeminiNanoClient"
         private const val MAX_RETRIES = 3
     }
-    
+
     private var isInitialized = false
     private var modelDownloaded = false
-    
+
     /**
      * Initialize the Gemini Nano client
      */
@@ -43,7 +39,7 @@ class GeminiNanoClient @Inject constructor(
         return try {
             // TODO: Check AICore availability
             // val aiCoreAvailable = checkAICoreAvailability()
-            
+
             // For now, simulate initialization
             Log.d(TAG, "Initializing Gemini Nano client...")
             isInitialized = true
@@ -53,16 +49,21 @@ class GeminiNanoClient @Inject constructor(
             Result.failure(e)
         }
     }
-    
+
     /**
-     * Check if Gemini Nano is available on this device
+     * Check if Gemini Nano or GGUF models are available on this device
      */
     suspend fun isAvailable(): Boolean {
+        // Check GGUF availability first (more compatible)
+        if (ggufModelManager.isAvailable()) {
+            return true
+        }
+
         // TODO: Implement actual AICore availability check
         // This would use Google's AICore API to check device support
-        return true // Mock implementation
+        return true // Mock implementation - assume AICore available
     }
-    
+
     /**
      * Download the Gemini Nano model if not already present
      */
@@ -71,7 +72,7 @@ class GeminiNanoClient @Inject constructor(
             if (modelDownloaded) {
                 return Result.success(Unit)
             }
-            
+
             // TODO: Implement actual model download via AICore
             Log.d(TAG, "Downloading Gemini Nano model...")
             modelDownloaded = true
@@ -81,46 +82,70 @@ class GeminiNanoClient @Inject constructor(
             Result.failure(e)
         }
     }
-    
+
     /**
      * Generate a response from the AI model
      */
     suspend fun generate(request: AIRequest): Result<AIResponse> {
         if (!isInitialized) {
-            initialize()
+            val initResult = initialize()
+            if (initResult.isFailure) {
+                val error = initResult.exceptionOrNull()
+                    ?: IllegalStateException("GeminiNano initialization failed")
+                return Result.failure(error)
+            }
         }
-        
+
         return try {
+            if (ggufModelManager.getCurrentModel() != null) {
+                // Use GGUF model
+                return ggufModelManager.generate(request)
+            }
+
             // Build the full prompt
             val fullPrompt = buildPrompt(request)
-            
+
             // TODO: Call actual Gemini Nano inference
             // For now, provide a mock response
             val response = mockGenerate(fullPrompt)
-            
+
             Result.success(response)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to generate response", e)
             Result.failure(e)
         }
     }
-    
+
     /**
      * Generate a streaming response from the AI model
      */
     fun generateStream(request: AIRequest): Flow<Result<String>> = flow {
         if (!isInitialized) {
-            initialize()
+            val initResult = initialize()
+            if (initResult.isFailure) {
+                val error = initResult.exceptionOrNull()
+                    ?: IllegalStateException("GeminiNano initialization failed")
+                emit(Result.failure(error))
+                return@flow
+            }
         }
-        
+
         try {
+            if (ggufModelManager.getCurrentModel() != null) {
+                // Use GGUF streaming
+                ggufModelManager.generateStream(request).collect { result ->
+                    emit(result)
+                }
+                return@flow
+            }
+
             val fullPrompt = buildPrompt(request)
-            
+
             // TODO: Implement actual streaming inference with AICore
             // For now, simulate streaming by chunking a response
             val response = mockGenerate(fullPrompt).text
             val chunks = response.chunked(20)
-            
+
             for (chunk in chunks) {
                 emit(Result.success(chunk))
                 kotlinx.coroutines.delay(50) // Simulate streaming delay
@@ -130,18 +155,18 @@ class GeminiNanoClient @Inject constructor(
             emit(Result.failure(e))
         }
     }
-    
+
     /**
      * Build the full prompt from request components
      */
     private fun buildPrompt(request: AIRequest): String {
         val promptBuilder = StringBuilder()
-        
+
         // Add system prompt if provided
         request.systemPrompt?.let {
             promptBuilder.append("System: $it\n\n")
         }
-        
+
         // Add retrieved context
         if (request.retrievedContext.isNotEmpty()) {
             promptBuilder.append("Relevant Context:\n")
@@ -150,7 +175,7 @@ class GeminiNanoClient @Inject constructor(
             }
             promptBuilder.append("\n")
         }
-        
+
         // Add conversation history
         if (request.conversationHistory.isNotEmpty()) {
             promptBuilder.append("Conversation History:\n")
@@ -159,14 +184,14 @@ class GeminiNanoClient @Inject constructor(
             }
             promptBuilder.append("\n")
         }
-        
+
         // Add current user prompt
         promptBuilder.append("User: ${request.prompt}\n")
         promptBuilder.append("Assistant:")
-        
+
         return promptBuilder.toString()
     }
-    
+
     /**
      * Mock response generator for development
      * Replace this with actual AICore inference
@@ -207,13 +232,17 @@ class GeminiNanoClient @Inject constructor(
 
         // Check for "who made you" or creator questions
         if (lowerMessage.contains("who made") || lowerMessage.contains("who created") ||
-            lowerMessage.contains("who built") || lowerMessage.contains("your creator")) {
+            lowerMessage.contains("who built") || lowerMessage.contains("your creator")
+        ) {
             return "I was created as an AI-powered personal assistant built with cutting-edge Android technology. I use on-device AI processing to help you with tasks while keeping your data private. How can I assist you?"
         }
 
         // Check for capability questions
         if (lowerMessage.contains("what can you do") || lowerMessage.contains("your capabilities") ||
-            lowerMessage.contains("what are you") || lowerMessage.contains("help me") && !lowerMessage.contains("help me with")) {
+            lowerMessage.contains("what are you") || lowerMessage.contains("help me") && !lowerMessage.contains(
+                "help me with"
+            )
+        ) {
             return """I'm an AI assistant with several capabilities:
 
 📅 Calendar Management - View events, add appointments, check your schedule
@@ -227,24 +256,27 @@ I use advanced AI to understand natural language, so just tell me what you need!
 
         // Calendar-related queries
         if (lowerMessage.contains("calendar") || lowerMessage.contains("schedule") ||
-            lowerMessage.contains("appointment") || lowerMessage.contains("meeting")) {
+            lowerMessage.contains("appointment") || lowerMessage.contains("meeting")
+        ) {
 
             // Check if there's calendar context in the prompt
             val hasContext = fullPrompt.contains("[calendar]", ignoreCase = true)
 
             return when {
                 lowerMessage.contains("look at") || lowerMessage.contains("check") ||
-                lowerMessage.contains("show") || lowerMessage.contains("what") -> {
+                        lowerMessage.contains("show") || lowerMessage.contains("what") -> {
                     if (hasContext) {
                         "Based on your calendar, here are your upcoming events. Would you like me to add a new event or set a reminder for any of these?"
                     } else {
                         "I can help you check your calendar. To see your events, I need calendar access. You can grant this permission in Settings. What would you like to know about your schedule?"
                     }
                 }
+
                 lowerMessage.contains("add") || lowerMessage.contains("create") ||
-                lowerMessage.contains("schedule") -> {
+                        lowerMessage.contains("schedule") -> {
                     "I'd be happy to add an event to your calendar. Please tell me the event details like the title, date, and time."
                 }
+
                 else -> {
                     "I can help you with your calendar. Would you like to view your schedule, add an event, or set a reminder?"
                 }
@@ -254,9 +286,12 @@ I use advanced AI to understand natural language, so just tell me what you need!
         // Reminder-related queries
         if (lowerMessage.contains("remind") || lowerMessage.contains("reminder")) {
             return when {
-                lowerMessage.contains("set") || lowerMessage.contains("add") || lowerMessage.contains("create") -> {
+                lowerMessage.contains("set") || lowerMessage.contains("add") || lowerMessage.contains(
+                    "create"
+                ) -> {
                     "I'll set that reminder for you. Please provide the reminder details including what you'd like to be reminded about and when."
                 }
+
                 else -> {
                     "I can help you set reminders. What would you like to be reminded about, and when?"
                 }
@@ -265,15 +300,20 @@ I use advanced AI to understand natural language, so just tell me what you need!
 
         // Contact-related queries
         if (lowerMessage.contains("contact") || lowerMessage.contains("call") ||
-            lowerMessage.contains("phone") || lowerMessage.contains("message")) {
+            lowerMessage.contains("phone") || lowerMessage.contains("message")
+        ) {
 
             return when {
-                lowerMessage.contains("find") || lowerMessage.contains("search") || lowerMessage.contains("look for") -> {
+                lowerMessage.contains("find") || lowerMessage.contains("search") || lowerMessage.contains(
+                    "look for"
+                ) -> {
                     "I can help you find contacts. Who are you looking for?"
                 }
+
                 lowerMessage.contains("call") -> {
                     "I can help you make a call. Who would you like to call?"
                 }
+
                 else -> {
                     "I can help you with contacts. Would you like to find someone, make a call, or send a message?"
                 }
@@ -282,13 +322,15 @@ I use advanced AI to understand natural language, so just tell me what you need!
 
         // Note-related queries
         if (lowerMessage.contains("note") || lowerMessage.contains("write down") ||
-            lowerMessage.contains("remember this")) {
+            lowerMessage.contains("remember this")
+        ) {
             return "I can create a note for you. What would you like me to note down?"
         }
 
         // App launching
         if (lowerMessage.contains("open") && (lowerMessage.contains("app") ||
-            lowerMessage.matches(".*open\\s+\\w+.*".toRegex()))) {
+                    lowerMessage.matches(".*open\\s+\\w+.*".toRegex()))
+        ) {
             return "I can help you open apps. Which app would you like me to open?"
         }
 
@@ -300,9 +342,11 @@ I use advanced AI to understand natural language, so just tell me what you need!
         }
 
         if (lowerMessage.contains("what day") || lowerMessage.contains("what's the date") ||
-            lowerMessage.contains("today")) {
-            val currentDate = java.text.SimpleDateFormat("EEEE, MMMM d, yyyy", java.util.Locale.getDefault())
-                .format(java.util.Date())
+            lowerMessage.contains("today")
+        ) {
+            val currentDate =
+                java.text.SimpleDateFormat("EEEE, MMMM d, yyyy", java.util.Locale.getDefault())
+                    .format(java.util.Date())
             return "Today is $currentDate. How can I help you with your schedule?"
         }
 

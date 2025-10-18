@@ -36,7 +36,7 @@ sealed class ChatIntent {
  */
 sealed class ChatEffect {
     data class ShowToast(val message: String) : ChatEffect()
-    data object ScrollToBottom : ChatEffect()
-    data class NavigateToSettings(val reason: String) : ChatEffect()
+    object ScrollToBottom : ChatEffect()
+    object NavigateToSettings : ChatEffect()
+    object NavigateToModelManagement : ChatEffect()
 }
-

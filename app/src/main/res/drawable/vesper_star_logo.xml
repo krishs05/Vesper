@@ -6,49 +6,49 @@
 
     <!-- Woven 5-pointed star design for splash screen -->
     <!-- Center of the star is at 60, 60 -->
-    
+
     <!-- Main star outer points -->
     <path
         android:name="star_outer"
         android:fillColor="#C6BEDF"
         android:pathData="M60,20 L64.7,47 L91,50 L70,68 L75.5,95 L60,80 L44.5,95 L50,68 L29,50 L55.3,47 Z" />
-    
+
     <!-- Inner woven elements - creates the woven/interlaced effect -->
     <path
         android:name="star_inner"
         android:fillColor="#CBC3DF"
         android:pathData="M60,39 L66.7,55.6 L80,57.8 L70,68.9 L72.2,83.3 L60,74.4 L47.8,83.3 L50,68.9 L40,57.8 L53.3,55.6 Z" />
-    
+
     <!-- Woven layer 1 - upper weave -->
     <path
         android:name="weave_1"
         android:fillColor="#CDC4DF"
         android:pathData="M54.5,47 L60,53.3 L65.5,47 L67.8,55.6 L60,60 L52.2,55.6 Z" />
-    
+
     <!-- Woven layer 2 - middle weave -->
     <path
         android:name="weave_2"
         android:fillColor="#C6BDE2"
         android:pathData="M60,55.6 L65.5,62.2 L67.8,71.1 L60,66.7 L52.2,71.1 L54.5,62.2 Z" />
-    
+
     <!-- Woven layer 3 - right accent -->
     <path
         android:name="weave_3"
         android:fillColor="#C4BCE0"
         android:pathData="M66.7,57.8 L75.6,60 L71.1,66.7 L66.7,64.4 Z" />
-    
+
     <!-- Woven layer 4 - left accent -->
     <path
         android:name="weave_4"
         android:fillColor="#C8C1DD"
         android:pathData="M53.3,57.8 L44.4,60 L48.9,66.7 L53.3,64.4 Z" />
-    
+
     <!-- Woven layer 5 - bottom accent -->
     <path
         android:name="weave_5"
         android:fillColor="#C1B9E0"
         android:pathData="M60,71.1 L55.6,80 L60,77.8 L64.4,80 Z" />
-    
+
     <!-- Additional weave detail for depth -->
     <path
         android:name="weave_detail"

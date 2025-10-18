@@ -5,7 +5,12 @@ import com.assistant.data.action.ActionExecutor
 import com.assistant.data.action.ActionParser
 import com.assistant.data.ai.GeminiNanoClient
 import com.assistant.data.local.SettingsDataStore
-import com.assistant.domain.model.*
+import com.assistant.domain.model.ActionResult
+import com.assistant.domain.model.Message
+import com.assistant.domain.model.MessageMetadata
+import com.assistant.domain.model.MessageRole
+import com.assistant.domain.model.Result
+import com.assistant.domain.model.RetrievedContext
 import com.assistant.domain.repository.ConversationRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -14,7 +19,7 @@ import javax.inject.Inject
 
 /**
  * Main orchestrator use case for sending messages and getting AI responses
- * 
+ *
  * This use case:
  * 1. Retrieves relevant context via RAG
  * 2. Builds prompt with context + history
@@ -34,7 +39,7 @@ class SendMessageUseCase @Inject constructor(
     companion object {
         private const val TAG = "SendMessageUseCase"
     }
-    
+
     /**
      * Send a message and get AI response
      * Returns a Flow emitting the streaming response
@@ -50,23 +55,23 @@ class SendMessageUseCase @Inject constructor(
                 role = MessageRole.USER
             )
             conversationRepository.saveMessage(userMsg)
-            
+
             emit(Result.Success(SendMessageResult.UserMessageSaved(userMsg)))
-            
+
             // 2. Retrieve relevant context via RAG
             emit(Result.Loading)
             val contextResult = retrieveContextUseCase(
                 query = userMessage,
                 topK = 5
             )
-            
+
             val retrievedContext = when (contextResult) {
                 is Result.Success -> contextResult.data
                 else -> emptyList()
             }
-            
+
             Log.d(TAG, "Retrieved ${retrievedContext.size} context items")
-            
+
             // 3. Build prompt with context and history
             val temperature = settingsDataStore.getTemperature().first()
             val historySize = settingsDataStore.getConversationHistorySize().first()
@@ -76,39 +81,49 @@ class SendMessageUseCase @Inject constructor(
                 retrievedContext = retrievedContext,
                 temperature = temperature
             )
-            
+
             // 4. Call Gemini Nano for response (streaming)
             var fullResponse = ""
             val responseId = java.util.UUID.randomUUID().toString()
-            
+
+            var streamFailed = false
+
             geminiNanoClient.generateStream(aiRequest).collect { streamResult ->
                 streamResult.fold(
                     onSuccess = { chunk ->
                         fullResponse += chunk
-                        emit(Result.Success(
-                            SendMessageResult.StreamingChunk(
-                                messageId = responseId,
-                                chunk = chunk,
-                                fullText = fullResponse
+                        emit(
+                            Result.Success(
+                                SendMessageResult.StreamingChunk(
+                                    messageId = responseId,
+                                    chunk = chunk,
+                                    fullText = fullResponse
+                                )
                             )
-                        ))
+                        )
                     },
                     onFailure = { error ->
                         Log.e(TAG, "Streaming error", error)
                         emit(Result.Error(error, "Failed to generate response"))
+                        streamFailed = true
+                        return@collect
                     }
                 )
             }
-            
+
+            if (streamFailed) {
+                return@flow
+            }
+
             // 5. Parse actions from response
             val actions = actionParser.parseActions(fullResponse)
             Log.d(TAG, "Parsed ${actions.size} actions")
-            
+
             // 6. Execute actions
             val actionResults = actions.map { action ->
                 actionExecutor.execute(action)
             }
-            
+
             // 7. Save assistant message
             val assistantMsg = Message(
                 id = responseId,
@@ -121,21 +136,23 @@ class SendMessageUseCase @Inject constructor(
                 )
             )
             conversationRepository.saveMessage(assistantMsg)
-            
-            emit(Result.Success(
-                SendMessageResult.Complete(
-                    assistantMessage = assistantMsg,
-                    actionResults = actionResults,
-                    retrievedContext = retrievedContext
+
+            emit(
+                Result.Success(
+                    SendMessageResult.Complete(
+                        assistantMessage = assistantMsg,
+                        actionResults = actionResults,
+                        retrievedContext = retrievedContext
+                    )
                 )
-            ))
-            
+            )
+
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send message", e)
             emit(Result.Error(e, "Failed to process message: ${e.message}"))
         }
     }
-    
+
     /**
      * Send a message with non-streaming response
      */
@@ -150,18 +167,18 @@ class SendMessageUseCase @Inject constructor(
                 role = MessageRole.USER
             )
             conversationRepository.saveMessage(userMsg)
-            
+
             // Retrieve context
             val contextResult = retrieveContextUseCase(
                 query = userMessage,
                 topK = 5
             )
-            
+
             val retrievedContext = when (contextResult) {
                 is Result.Success -> contextResult.data
                 else -> emptyList()
             }
-            
+
             // Build prompt
             val temperature = settingsDataStore.getTemperature().first()
             val historySize = settingsDataStore.getConversationHistorySize().first()
@@ -171,16 +188,16 @@ class SendMessageUseCase @Inject constructor(
                 retrievedContext = retrievedContext,
                 temperature = temperature
             )
-            
+
             // Generate response
             val response = geminiNanoClient.generate(aiRequest)
-            
+
             response.fold(
                 onSuccess = { aiResponse ->
                     // Parse and execute actions
                     val actions = actionParser.parseActions(aiResponse.text)
                     val actionResults = actions.map { actionExecutor.execute(it) }
-                    
+
                     // Save assistant message
                     val assistantMsg = Message(
                         content = aiResponse.text,
@@ -193,7 +210,7 @@ class SendMessageUseCase @Inject constructor(
                         )
                     )
                     conversationRepository.saveMessage(assistantMsg)
-                    
+
                     Result.Success(assistantMsg)
                 },
                 onFailure = { error ->
@@ -217,9 +234,10 @@ sealed class SendMessageResult {
         val chunk: String,
         val fullText: String
     ) : SendMessageResult()
+
     data class Complete(
         val assistantMessage: Message,
-        val actionResults: List<com.assistant.domain.model.ActionResult>,
+        val actionResults: List<ActionResult>,
         val retrievedContext: List<RetrievedContext>
     ) : SendMessageResult()
 }

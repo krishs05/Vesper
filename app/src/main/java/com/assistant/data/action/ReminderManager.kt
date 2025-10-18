@@ -20,9 +20,9 @@ class ReminderManager @Inject constructor(
         private const val TAG = "ReminderManager"
         private const val ACTION_REMINDER = "com.assistant.ACTION_REMINDER"
     }
-    
+
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    
+
     /**
      * Set a reminder
      */
@@ -37,21 +37,21 @@ class ReminderManager @Inject constructor(
                 putExtra("description", description)
                 putExtra("time", timeMillis)
             }
-            
+
             val pendingIntent = PendingIntent.getBroadcast(
                 context,
                 title.hashCode(),
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            
+
             // Use setExactAndAllowWhileIdle for precise timing
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
                 timeMillis,
                 pendingIntent
             )
-            
+
             Log.d(TAG, "Reminder set for $title at $timeMillis")
         } catch (e: SecurityException) {
             Log.e(TAG, "Permission denied for setting exact alarm", e)
@@ -61,7 +61,7 @@ class ReminderManager @Inject constructor(
             throw e
         }
     }
-    
+
     /**
      * Cancel a reminder
      */
@@ -74,7 +74,7 @@ class ReminderManager @Inject constructor(
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            
+
             alarmManager.cancel(pendingIntent)
             Log.d(TAG, "Reminder cancelled for $title")
         } catch (e: Exception) {

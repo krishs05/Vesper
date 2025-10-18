@@ -1,11 +1,35 @@
 package com.assistant.presentation.settings
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Note
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.Divider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,10 +44,11 @@ import com.assistant.R
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToModelManagement: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
-    
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -47,7 +72,7 @@ fun SettingsScreen(
             item {
                 SettingsSectionHeader(stringResource(R.string.voice_settings))
             }
-            
+
             item {
                 SettingsSlider(
                     title = "Speech Rate",
@@ -56,7 +81,7 @@ fun SettingsScreen(
                     valueRange = 0.5f..2.0f
                 )
             }
-            
+
             item {
                 SettingsSwitch(
                     title = "Auto-speak responses",
@@ -64,16 +89,16 @@ fun SettingsScreen(
                     onCheckedChange = { viewModel.toggleAutoSpeak() }
                 )
             }
-            
+
             item {
                 Divider(modifier = Modifier.padding(vertical = 8.dp))
             }
-            
+
             // AI Settings
             item {
                 SettingsSectionHeader(stringResource(R.string.ai_settings))
             }
-            
+
             item {
                 SettingsSlider(
                     title = "Response Creativity",
@@ -92,16 +117,16 @@ fun SettingsScreen(
                     steps = 18
                 )
             }
-            
+
             item {
                 Divider(modifier = Modifier.padding(vertical = 8.dp))
             }
-            
+
             // Data Sources
             item {
                 SettingsSectionHeader(stringResource(R.string.data_sources))
             }
-            
+
             item {
                 SettingsSwitch(
                     title = "Access Calendar",
@@ -110,7 +135,7 @@ fun SettingsScreen(
                     icon = Icons.Default.CalendarToday
                 )
             }
-            
+
             item {
                 SettingsSwitch(
                     title = "Access Contacts",
@@ -119,7 +144,7 @@ fun SettingsScreen(
                     icon = Icons.Default.Contacts
                 )
             }
-            
+
             item {
                 SettingsSwitch(
                     title = "Access Notes",
@@ -128,16 +153,16 @@ fun SettingsScreen(
                     icon = Icons.Default.Note
                 )
             }
-            
+
             item {
                 Divider(modifier = Modifier.padding(vertical = 8.dp))
             }
-            
+
             // Actions
             item {
                 SettingsSectionHeader("Actions")
             }
-            
+
             item {
                 SettingsButton(
                     title = stringResource(R.string.clear_history),
@@ -145,7 +170,7 @@ fun SettingsScreen(
                     onClick = { viewModel.clearHistory() }
                 )
             }
-            
+
             item {
                 SettingsButton(
                     title = "Re-index Data",
@@ -153,27 +178,35 @@ fun SettingsScreen(
                     onClick = { viewModel.reindexData() }
                 )
             }
-            
+
             item {
                 Divider(modifier = Modifier.padding(vertical = 8.dp))
             }
-            
+
             // About
             item {
                 SettingsSectionHeader("About")
             }
-            
+
             item {
                 SettingsInfoItem(
                     title = "Version",
                     value = "1.0.0"
                 )
             }
-            
+
+            item {
+                SettingsButton(
+                    title = "Model Management",
+                    icon = Icons.Default.Memory,
+                    onClick = onNavigateToModelManagement
+                )
+            }
+
             item {
                 SettingsInfoItem(
                     title = "AI Model",
-                    value = "Gemini Nano"
+                    value = "Gemini Nano / GGUF"
                 )
             }
         }
