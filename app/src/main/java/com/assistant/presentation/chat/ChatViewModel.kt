@@ -3,6 +3,7 @@ package com.assistant.presentation.chat
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.assistant.data.ai.GGUFModelManager
 import com.assistant.data.voice.SpeechRecognitionResult
 import com.assistant.domain.model.Message
 import com.assistant.domain.model.Result
@@ -28,7 +29,8 @@ class ChatViewModel @Inject constructor(
     private val sendMessageUseCase: SendMessageUseCase,
     private val transcribeAudioUseCase: TranscribeAudioUseCase,
     private val speakTextUseCase: SpeakTextUseCase,
-    private val conversationRepository: ConversationRepository
+    private val conversationRepository: ConversationRepository,
+    private val ggufModelManager: GGUFModelManager
 ) : ViewModel() {
 
     companion object {
@@ -43,6 +45,14 @@ class ChatViewModel @Inject constructor(
 
     init {
         loadMessages()
+        updateCurrentModel()
+    }
+
+    private fun updateCurrentModel() {
+        val currentModel = ggufModelManager.getCurrentModel()
+        _state.value = _state.value.copy(
+            currentModelName = currentModel?.displayName
+        )
     }
 
     fun handleIntent(intent: ChatIntent) {

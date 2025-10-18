@@ -132,7 +132,7 @@ fun ChatScreen(
                         }
                         Column {
                             Text(
-                                text = "AI Assistant",
+                                text = "Vesper",
                                 style = MaterialTheme.typography.titleMedium
                             )
                             if (state.isLoading) {
@@ -144,9 +144,13 @@ fun ChatScreen(
                             } else {
                                 // Show current model indicator
                                 Text(
-                                    text = "Local AI",
+                                    text = state.currentModelName ?: "No model loaded",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = if (state.currentModelName != null) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    }
                                 )
                             }
                         }

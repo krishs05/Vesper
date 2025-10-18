@@ -227,14 +227,14 @@ class GeminiNanoClient @Inject constructor(
 
         // Check for greetings
         if (lowerMessage.matches("^(hi|hello|hey|good morning|good afternoon|good evening).*".toRegex())) {
-            return "Hello! I'm your AI assistant. I can help you manage your calendar, set reminders, find contacts, take notes, and perform various tasks. What can I do for you today?"
+            return "Hello! I'm Vesper, your personal AI assistant. I can help you manage your calendar, set reminders, find contacts, take notes, and perform various tasks. What can I do for you today?"
         }
 
         // Check for "who made you" or creator questions
         if (lowerMessage.contains("who made") || lowerMessage.contains("who created") ||
             lowerMessage.contains("who built") || lowerMessage.contains("your creator")
         ) {
-            return "I was created as an AI-powered personal assistant built with cutting-edge Android technology. I use on-device AI processing to help you with tasks while keeping your data private. How can I assist you?"
+            return "I'm Vesper, an AI-powered personal assistant built with cutting-edge Android technology. I use on-device AI processing to help you with tasks while keeping your data private. How can I assist you?"
         }
 
         // Check for capability questions
@@ -243,7 +243,7 @@ class GeminiNanoClient @Inject constructor(
                 "help me with"
             )
         ) {
-            return """I'm an AI assistant with several capabilities:
+            return """I'm Vesper, your AI assistant with several capabilities:
 
 📅 Calendar Management - View events, add appointments, check your schedule
 ⏰ Reminders - Set reminders for important tasks

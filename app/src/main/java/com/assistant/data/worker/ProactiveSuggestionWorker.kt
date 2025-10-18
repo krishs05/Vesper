@@ -70,7 +70,7 @@ class ProactiveSuggestionWorker @AssistedInject constructor(
 
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("AI Assistant Suggestion")
+            .setContentTitle("Vesper Suggestion")
             .setContentText(suggestion)
             .setStyle(NotificationCompat.BigTextStyle().bigText(suggestion))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -86,7 +86,7 @@ class ProactiveSuggestionWorker @AssistedInject constructor(
             "Proactive Suggestions",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Notifications for AI assistant proactive suggestions"
+            description = "Notifications for Vesper proactive suggestions"
         }
         notificationManager.createNotificationChannel(channel)
     }

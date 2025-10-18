@@ -14,7 +14,8 @@ data class ChatState(
     val error: String? = null,
     val streamingMessageId: String? = null,
     val partialTranscript: String? = null,
-    val voiceAmplitude: Float = 0f
+    val voiceAmplitude: Float = 0f,
+    val currentModelName: String? = null
 )
 
 /**

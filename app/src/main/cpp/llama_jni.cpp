@@ -16,10 +16,12 @@
 #include <memory>
 #include <map>
 #include <vector>
+#include <algorithm>
 #include <unistd.h>
 
 #define LOG_TAG "llama-jni"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 // Helper to get CPU core count
@@ -174,7 +176,7 @@ Java_com_assistant_data_ai_LlamaInference_generate(
 
     // Tokenize prompt
     std::vector<llama_token> tokens;
-    tokens.resize(prompt_str.size() + 16);
+    tokens.resize(prompt_str.size() + 256);  // Increased buffer size
     int n_tokens = llama_tokenize(vocab, prompt_str.c_str(), prompt_str.size(),
                                    tokens.data(), tokens.size(), true, false);
     if (n_tokens < 0) {
@@ -182,40 +184,79 @@ Java_com_assistant_data_ai_LlamaInference_generate(
         n_tokens = llama_tokenize(vocab, prompt_str.c_str(), prompt_str.size(),
                                    tokens.data(), tokens.size(), true, false);
     }
+    if (n_tokens <= 0) {
+        LOGE("Tokenization failed or empty prompt");
+        return env->NewStringUTF("I'm sorry, I couldn't process your request. Please try again.");
+    }
     tokens.resize(n_tokens);
 
-    // Evaluate prompt
-    llama_batch batch = llama_batch_get_one(tokens.data(), tokens.size());
-    if (llama_decode(llama_ctx->ctx, batch) != 0) {
-        LOGE("Failed to decode prompt");
-        return env->NewStringUTF("");
+    LOGI("Tokenized prompt into %d tokens", n_tokens);
+
+    // Evaluate prompt in smaller batches to avoid OpenMP issues
+    const int batch_size = 128;  // Process in smaller chunks
+    for (int i = 0; i < n_tokens; i += batch_size) {
+        int batch_tokens = std::min(batch_size, n_tokens - i);
+        llama_batch batch = llama_batch_get_one(tokens.data() + i, batch_tokens);
+
+        int decode_result = llama_decode(llama_ctx->ctx, batch);
+        if (decode_result != 0) {
+            LOGE("Failed to decode prompt batch at position %d (result: %d)", i, decode_result);
+            return env->NewStringUTF("I encountered an error processing your request. Please try using fewer words or loading the model again.");
+        }
     }
+
+    LOGI("Prompt decoded successfully, starting generation");
 
     // Generate tokens
     std::string result;
+    int consecutive_failures = 0;
+    const int max_failures = 3;
+
     for (int i = 0; i < n_predict; i++) {
+        // Check stop flag
+        if (llama_ctx->should_stop) {
+            LOGI("Generation stopped by user");
+            break;
+        }
+
         // Sample next token
         llama_token new_token = llama_sampler_sample(llama_ctx->sampler, llama_ctx->ctx, -1);
 
         // Check for EOS
         if (llama_vocab_is_eog(vocab, new_token)) {
+            LOGI("EOS token encountered at position %d", i);
             break;
         }
 
         // Decode token to text
-        char buf[128];
+        char buf[256];
         int len = llama_token_to_piece(vocab, new_token, buf, sizeof(buf), 0, false);
         if (len > 0) {
             result.append(buf, len);
+            consecutive_failures = 0;  // Reset failure counter on success
+        } else {
+            LOGW("Failed to decode token at position %d", i);
+            consecutive_failures++;
+            if (consecutive_failures >= max_failures) {
+                LOGE("Too many consecutive decode failures, stopping generation");
+                break;
+            }
         }
 
         // Accept the token
         llama_sampler_accept(llama_ctx->sampler, new_token);
 
         // Prepare for next iteration
-        batch = llama_batch_get_one(&new_token, 1);
-        if (llama_decode(llama_ctx->ctx, batch) != 0) {
-            break;
+        llama_batch batch = llama_batch_get_one(&new_token, 1);
+        int decode_result = llama_decode(llama_ctx->ctx, batch);
+        if (decode_result != 0) {
+            LOGE("Failed to decode token at position %d (result: %d)", i, decode_result);
+            consecutive_failures++;
+            if (consecutive_failures >= max_failures) {
+                LOGE("Too many consecutive failures, stopping generation");
+                break;
+            }
+            continue;
         }
     }
 

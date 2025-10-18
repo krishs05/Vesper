@@ -126,7 +126,7 @@ fun MessageItem(
                     Text(
                         text = when (message.role) {
                             MessageRole.USER -> "You"
-                            MessageRole.ASSISTANT -> "AI Assistant"
+                            MessageRole.ASSISTANT -> "Vesper"
                             MessageRole.SYSTEM -> "System"
                         },
                         style = MaterialTheme.typography.labelSmall,
