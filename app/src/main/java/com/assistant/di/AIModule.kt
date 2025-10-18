@@ -4,6 +4,7 @@ import android.content.Context
 import com.assistant.data.ai.EmbeddingGenerator
 import com.assistant.data.ai.GGUFModelManager
 import com.assistant.data.ai.GeminiNanoClient
+import com.assistant.data.preferences.ModelPreferences
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,10 +21,19 @@ object AIModule {
 
     @Provides
     @Singleton
-    fun provideGGUFModelManager(
+    fun provideModelPreferences(
         @ApplicationContext context: Context
+    ): ModelPreferences {
+        return ModelPreferences(context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideGGUFModelManager(
+        @ApplicationContext context: Context,
+        modelPreferences: ModelPreferences
     ): GGUFModelManager {
-        return GGUFModelManager(context)
+        return GGUFModelManager(context, modelPreferences)
     }
 
     @Provides

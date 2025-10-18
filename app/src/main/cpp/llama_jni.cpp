@@ -16,10 +16,18 @@
 #include <memory>
 #include <map>
 #include <vector>
+#include <unistd.h>
 
 #define LOG_TAG "llama-jni"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+// Helper to get CPU core count
+static int get_cpu_core_count() {
+    int cores = (int)sysconf(_SC_NPROCESSORS_ONLN);
+    if (cores < 1) cores = 1;
+    return cores;
+}
 
 // Check if llama.cpp is available
 #ifdef LLAMA_CPP_AVAILABLE
@@ -39,6 +47,11 @@ static jlong g_next_handle = 1;
 
 extern "C" {
 
+JNIEXPORT jint JNICALL
+Java_com_assistant_data_ai_LlamaInference_getCpuCoreCount(JNIEnv* env, jobject thiz) {
+    return get_cpu_core_count();
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_assistant_data_ai_LlamaInference_loadModel(
     JNIEnv* env,
@@ -53,6 +66,14 @@ Java_com_assistant_data_ai_LlamaInference_loadModel(
     env->ReleaseStringUTFChars(model_path, path_cstr);
 
     LOGI("Loading model from: %s", path.c_str());
+
+    // Detect available CPU cores
+    int available_cores = get_cpu_core_count();
+    LOGI("Detected %d CPU cores", available_cores);
+
+    // Limit threads to available cores (important for stability)
+    int actual_threads = (n_threads > 0 && n_threads <= available_cores) ? n_threads : 1;
+    LOGI("Using %d threads (requested: %d, available: %d)", actual_threads, n_threads, available_cores);
 
     // Initialize llama backend
     llama_backend_init();
@@ -71,7 +92,8 @@ Java_com_assistant_data_ai_LlamaInference_loadModel(
     // Context parameters
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.n_ctx = n_ctx;
-    ctx_params.n_threads = n_threads;
+    ctx_params.n_threads = actual_threads;
+    ctx_params.n_threads_batch = actual_threads;
     ctx_params.n_batch = 512;
 
     // Create context (new API)
@@ -293,6 +315,11 @@ Java_com_assistant_data_ai_LlamaInference_release(JNIEnv* env, jobject thiz) {
 
 // Stub implementation when llama.cpp is not available
 extern "C" {
+
+JNIEXPORT jint JNICALL
+Java_com_assistant_data_ai_LlamaInference_getCpuCoreCount(JNIEnv* env, jobject thiz) {
+    return get_cpu_core_count();
+}
 
 JNIEXPORT jboolean JNICALL
 Java_com_assistant_data_ai_LlamaInference_loadModel(

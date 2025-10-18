@@ -27,6 +27,11 @@ class LlamaInference {
     private var nativeHandle: Long = 0
 
     /**
+     * Get the number of CPU cores available
+     */
+    external fun getCpuCoreCount(): Int
+
+    /**
      * Load a GGUF model from the specified path
      *
      * @param modelPath Absolute path to the GGUF model file

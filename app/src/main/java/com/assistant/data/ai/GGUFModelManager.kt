@@ -2,6 +2,7 @@ package com.assistant.data.ai
 
 import android.content.Context
 import android.util.Log
+import com.assistant.data.preferences.ModelPreferences
 import com.assistant.domain.model.AIRequest
 import com.assistant.domain.model.AIResponse
 import com.assistant.domain.model.FinishReason
@@ -10,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 // import com.google.mediapipe.tasks.genai.llminference.LlmInference  // Fallback only
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -29,12 +31,13 @@ import javax.inject.Singleton
  */
 @Singleton
 class GGUFModelManager @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val modelPreferences: ModelPreferences
 ) {
     companion object {
         private const val TAG = "GGUFModelManager"
         private const val MODELS_DIR = "models"
-        private const val DEFAULT_CONTEXT_LENGTH = 2048
+        private const val CUSTOM_MODELS_FILE = "custom_models.txt"
     }
 
     private var currentModel: GGUFModel? = null
@@ -48,6 +51,235 @@ class GGUFModelManager @Inject constructor(
 
     init {
         modelsDir.mkdirs()
+    }
+
+    /**
+     * Custom model configuration
+     */
+    data class CustomModel(
+        val id: String,
+        val displayName: String,
+        val fileName: String,
+        val url: String,
+        val size: String = "Unknown"
+    )
+
+    private val customModelsFile = File(modelsDir, CUSTOM_MODELS_FILE)
+    private val _customModels = mutableListOf<CustomModel>()
+
+    /**
+     * Get all custom models
+     */
+    fun getCustomModels(): List<CustomModel> {
+        if (_customModels.isEmpty()) {
+            loadCustomModels()
+        }
+        return _customModels.toList()
+    }
+
+    /**
+     * Add a custom model from HuggingFace URL
+     */
+    fun addCustomModel(displayName: String, huggingFaceUrl: String): Result<CustomModel> {
+        return try {
+            // Parse HuggingFace URL to extract filename
+            // Format: https://huggingface.co/{user}/{repo}/resolve/main/{filename}
+            val fileName = huggingFaceUrl.substringAfterLast("/")
+            if (fileName.isBlank() || !fileName.endsWith(".gguf", ignoreCase = true)) {
+                return Result.failure(IllegalArgumentException("Invalid GGUF URL. Must end with .gguf"))
+            }
+
+            val id = fileName.replace(".gguf", "", ignoreCase = true)
+            val customModel = CustomModel(
+                id = id,
+                displayName = displayName,
+                fileName = fileName,
+                url = huggingFaceUrl
+            )
+
+            _customModels.add(customModel)
+            saveCustomModels()
+            Result.success(customModel)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to add custom model", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Remove a custom model
+     */
+    fun removeCustomModel(customModel: CustomModel): Result<Unit> {
+        return try {
+            _customModels.remove(customModel)
+            saveCustomModels()
+            // Also delete the file if it exists
+            val modelFile = File(modelsDir, customModel.fileName)
+            if (modelFile.exists()) {
+                modelFile.delete()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to remove custom model", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Download a custom model
+     */
+    suspend fun downloadCustomModel(customModel: CustomModel, onProgress: (Float) -> Unit = {}): Flow<Result<Float>> = flow {
+        try {
+            val modelFile = File(modelsDir, customModel.fileName)
+
+            if (modelFile.exists()) {
+                Log.d(TAG, "${customModel.displayName} already downloaded")
+                emit(Result.success(1.0f))
+                return@flow
+            }
+
+            Log.d(TAG, "Starting download of ${customModel.displayName} from ${customModel.url}")
+
+            val request = Request.Builder()
+                .url(customModel.url)
+                .build()
+
+            val response = httpClient.newCall(request).execute()
+
+            if (!response.isSuccessful) {
+                throw IOException("Failed to download: ${response.code}")
+            }
+
+            val body = response.body ?: throw IOException("Empty response body")
+            val contentLength = body.contentLength()
+
+            val outputStream = FileOutputStream(modelFile)
+            val inputStream = body.byteStream()
+
+            val buffer = ByteArray(8192)
+            var bytesRead: Int
+            var totalBytesRead = 0L
+
+            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                outputStream.write(buffer, 0, bytesRead)
+                totalBytesRead += bytesRead
+
+                if (contentLength > 0) {
+                    val progress = totalBytesRead.toFloat() / contentLength.toFloat()
+                    onProgress(progress)
+                    emit(Result.success(progress))
+                }
+            }
+
+            outputStream.flush()
+            outputStream.close()
+            inputStream.close()
+
+            Log.d(TAG, "Downloaded ${customModel.displayName}")
+            emit(Result.success(1.0f))
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to download custom model", e)
+            emit(Result.failure(e))
+        }
+    }.flowOn(Dispatchers.IO)
+
+    /**
+     * Load a custom model
+     */
+    suspend fun loadCustomModel(customModel: CustomModel): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val modelFile = File(modelsDir, customModel.fileName)
+            if (!modelFile.exists()) {
+                return@withContext Result.failure(Exception("Model not downloaded"))
+            }
+
+            // Unload current model if any
+            unloadModel()
+
+            Log.d(TAG, "Loading custom GGUF model ${customModel.displayName} from ${modelFile.absolutePath}")
+
+            // Create native llama.cpp inference instance
+            llamaInference = LlamaInference()
+
+            // Get CPU core count
+            val cpuCores = try {
+                llamaInference!!.getCpuCoreCount()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to get CPU core count, defaulting to 1", e)
+                1
+            }
+
+            // Get user preferences
+            val preferredThreadCount = modelPreferences.threadCount.first()
+            val contextLength = modelPreferences.contextLength.first()
+            val threadCount = preferredThreadCount.coerceIn(1, cpuCores)
+
+            Log.d(TAG, "CPU cores: $cpuCores, using $threadCount threads")
+
+            // Load the model
+            val loaded = llamaInference!!.loadModel(
+                modelPath = modelFile.absolutePath,
+                nCtx = contextLength,
+                nThreads = threadCount,
+                nGpuLayers = 0
+            )
+
+            if (!loaded) {
+                llamaInference = null
+                return@withContext Result.failure(
+                    Exception("Failed to load custom GGUF model. Check if native libraries are built correctly.")
+                )
+            }
+
+            currentModel = GGUFModel(null, llamaInference!!, customModel)
+            Log.d(TAG, "Successfully loaded custom GGUF model ${customModel.displayName}")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load custom GGUF model: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Check if a custom model is downloaded
+     */
+    fun isCustomModelDownloaded(customModel: CustomModel): Boolean {
+        return File(modelsDir, customModel.fileName).exists()
+    }
+
+    private fun loadCustomModels() {
+        if (!customModelsFile.exists()) return
+
+        try {
+            customModelsFile.readLines().forEach { line ->
+                val parts = line.split("|")
+                if (parts.size >= 4) {
+                    _customModels.add(
+                        CustomModel(
+                            id = parts[0],
+                            displayName = parts[1],
+                            fileName = parts[2],
+                            url = parts[3],
+                            size = if (parts.size > 4) parts[4] else "Unknown"
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load custom models", e)
+        }
+    }
+
+    private fun saveCustomModels() {
+        try {
+            customModelsFile.writeText(
+                _customModels.joinToString("\n") { model ->
+                    "${model.id}|${model.displayName}|${model.fileName}|${model.url}|${model.size}"
+                }
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save custom models", e)
+        }
     }
 
     /**
@@ -180,11 +412,27 @@ class GGUFModelManager @Inject constructor(
             // Create native llama.cpp inference instance
             llamaInference = LlamaInference()
 
+            // Get CPU core count
+            val cpuCores = try {
+                llamaInference!!.getCpuCoreCount()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to get CPU core count, defaulting to 1", e)
+                1
+            }
+
+            // Get user preferences for thread count and context length
+            val preferredThreadCount = modelPreferences.threadCount.first()
+            val contextLength = modelPreferences.contextLength.first()
+
+            // Ensure thread count doesn't exceed available cores
+            val threadCount = preferredThreadCount.coerceIn(1, cpuCores)
+            Log.d(TAG, "CPU cores: $cpuCores, using $threadCount threads (preferred: $preferredThreadCount)")
+
             // Load the model
             val loaded = llamaInference!!.loadModel(
                 modelPath = modelFile.absolutePath,
-                nCtx = DEFAULT_CONTEXT_LENGTH,
-                nThreads = 4,
+                nCtx = contextLength,
+                nThreads = threadCount,
                 nGpuLayers = 0 // CPU only for compatibility, set > 0 for GPU
             )
 
@@ -261,7 +509,7 @@ class GGUFModelManager @Inject constructor(
                     finishReason = FinishReason.COMPLETE,
                     tokensUsed = fullResponse.toString().split(" ").size,
                     metadata = mapOf(
-                        "model" to currentModel!!.type.fileName,
+                        "model" to (currentModel!!.type?.fileName ?: currentModel!!.customModel?.fileName ?: "unknown"),
                         "inference_type" to "gguf"
                     )
                 )
@@ -357,9 +605,14 @@ class GGUFModelManager @Inject constructor(
 
 /**
  * GGUF Model data class
+ * Supports both built-in ModelType and custom models
  */
 data class GGUFModel(
-    val type: GGUFModelManager.ModelType,
+    val type: GGUFModelManager.ModelType? = null,
     val llamaInference: LlamaInference,
+    val customModel: GGUFModelManager.CustomModel? = null,
     val loadedAt: Long = System.currentTimeMillis()
-)
+) {
+    val displayName: String
+        get() = type?.displayName ?: customModel?.displayName ?: "Unknown Model"
+}
