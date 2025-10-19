@@ -9,12 +9,17 @@ import com.assistant.data.local.SettingsDataStore
 import com.assistant.data.worker.DataIndexWorker
 import com.assistant.domain.repository.ConversationRepository
 import com.assistant.domain.usecase.SpeakTextUseCase
+import com.assistant.domain.usecase.ExportConversationUseCase
+import com.assistant.domain.usecase.ImportConversationUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
@@ -22,8 +27,13 @@ class SettingsViewModel @Inject constructor(
     private val conversationRepository: ConversationRepository,
     private val speakTextUseCase: SpeakTextUseCase,
     private val workManager: WorkManager,
-    private val settingsDataStore: SettingsDataStore
+    private val settingsDataStore: SettingsDataStore,
+    private val exportConversationUseCase: ExportConversationUseCase,
+    private val importConversationUseCase: ImportConversationUseCase
 ) : ViewModel() {
+
+    private val _exportImportState = MutableStateFlow<ExportImportState>(ExportImportState.Idle)
+    val exportImportState: StateFlow<ExportImportState> = _exportImportState
 
     private val part1Flow = combine(
         settingsDataStore.getSpeechRate(),
@@ -115,6 +125,51 @@ class SettingsViewModel @Inject constructor(
 
         workManager.enqueue(workRequest)
     }
+
+    fun exportConversationToJson() {
+        viewModelScope.launch {
+            _exportImportState.update { ExportImportState.Loading }
+            exportConversationUseCase.exportToJson()
+                .onSuccess { file ->
+                    _exportImportState.update { ExportImportState.ExportSuccess(file) }
+                }
+                .onFailure { error ->
+                    _exportImportState.update { ExportImportState.Error(error.message ?: "Export failed") }
+                }
+        }
+    }
+
+    fun exportConversationToMarkdown() {
+        viewModelScope.launch {
+            _exportImportState.update { ExportImportState.Loading }
+            exportConversationUseCase.exportToMarkdown()
+                .onSuccess { file ->
+                    _exportImportState.update { ExportImportState.ExportSuccess(file) }
+                }
+                .onFailure { error ->
+                    _exportImportState.update { ExportImportState.Error(error.message ?: "Export failed") }
+                }
+        }
+    }
+
+    fun importConversation(file: File, clearExisting: Boolean = false) {
+        viewModelScope.launch {
+            _exportImportState.update { ExportImportState.Loading }
+            importConversationUseCase.importFromJson(file, clearExisting)
+                .onSuccess { count ->
+                    _exportImportState.update { ExportImportState.ImportSuccess(count) }
+                }
+                .onFailure { error ->
+                    _exportImportState.update { ExportImportState.Error(error.message ?: "Import failed") }
+                }
+        }
+    }
+
+    fun clearExportImportState() {
+        _exportImportState.update { ExportImportState.Idle }
+    }
+
+    fun getOnboardingCompleted() = settingsDataStore.getOnboardingCompleted()
 }
 
 data class SettingsState(
@@ -140,3 +195,11 @@ private data class Part2(
     val enableNotes: Boolean,
     val conversationHistorySize: Int
 )
+
+sealed class ExportImportState {
+    data object Idle : ExportImportState()
+    data object Loading : ExportImportState()
+    data class ExportSuccess(val file: File) : ExportImportState()
+    data class ImportSuccess(val messageCount: Int) : ExportImportState()
+    data class Error(val message: String) : ExportImportState()
+}

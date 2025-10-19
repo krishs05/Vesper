@@ -315,9 +315,14 @@ fun ModelItem(
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = modelType.size,
+                        text = "${modelType.size} • ${modelType.quantization.displayName}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = modelType.quantization.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
 
@@ -404,14 +409,15 @@ fun CustomModelItem(
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = customModel.size,
+                        text = "${customModel.size} • ${customModel.quantizationDisplay}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = customModel.fileName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1
                     )
                 }
 

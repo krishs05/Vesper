@@ -1,5 +1,8 @@
 package com.assistant.presentation.onboarding
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +47,24 @@ fun OnboardingScreen(
     viewModel: OnboardingViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+
+    // Permission launcher for requesting multiple permissions
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        // Check if all permissions are granted
+        val allGranted = permissions.values.all { it }
+
+        if (allGranted) {
+            // Permissions granted, complete onboarding
+            viewModel.onPermissionsGranted()
+        } else {
+            // Some permissions denied, show rationale
+            viewModel.showPermissionRationale()
+            // Still complete onboarding (permissions can be granted later in settings)
+            viewModel.onPermissionsGranted()
+        }
+    }
 
     if (state.isComplete) {
         LaunchedEffect(Unit) {
@@ -121,7 +142,18 @@ fun OnboardingScreen(
             }
 
             Button(
-                onClick = { viewModel.requestPermissions() },
+                onClick = {
+                    // Request all necessary permissions
+                    permissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.RECORD_AUDIO,
+                            Manifest.permission.READ_CALENDAR,
+                            Manifest.permission.WRITE_CALENDAR,
+                            Manifest.permission.READ_CONTACTS,
+                            Manifest.permission.POST_NOTIFICATIONS
+                        )
+                    )
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.grant_permissions))
@@ -171,4 +203,3 @@ fun FeatureItem(
         )
     }
 }
-

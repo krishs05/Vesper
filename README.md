@@ -4,7 +4,7 @@
 
 # Vesper - AI Personal Assistant
 
-[![Version](https://img.shields.io/badge/version-0.05%20(alpha)-blue)](https://github.com/krishs05/AI-app/releases)
+[![Version](https://img.shields.io/badge/version-0.06%20(alpha)-blue)](https://github.com/krishs05/AI-app/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2013%2B-green)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-purple)](https://kotlinlang.org/)
@@ -70,8 +70,10 @@
 - **Built-in Models**: TinyLlama, Phi-2, Mistral 7B, Llama 2 7B
 - **Custom Model Downloads**: Direct import from HuggingFace URLs
 - **Performance Settings**: Configure threads and context length
+- **GPU Acceleration**: Vulkan backend support for faster inference
 - **Model Status Display**: See which model is loaded in real-time
 - **Easy Model Switching**: Load and unload models with one tap
+- **Download Management**: Pause and resume model downloads
 
 ---
 
@@ -247,13 +249,13 @@ All permissions are requested at runtime with clear explanations.
 
 ## 🔮 Roadmap
 
-### Version 0.06 (Next Release)
-- [ ] Streaming token generation with live updates
-- [ ] Model quantization options (Q2, Q3, Q4, Q5, Q8)
-- [ ] GPU acceleration support (Vulkan backend)
-- [ ] Improved error messages and recovery
-- [ ] Model download pause/resume
-- [ ] Conversation export/import
+### Version 0.06 (Current Development)
+- [x] Streaming token generation with live updates
+- [x] Model quantization display (Q2, Q3, Q4, Q5, Q8)
+- [x] GPU acceleration support (Vulkan backend documentation)
+- [x] Improved error messages and recovery
+- [x] Model download pause/resume
+- [x] Conversation export/import
 
 ### Version 0.07
 - [ ] Multi-language support (Spanish, French, German)
@@ -334,6 +336,7 @@ Contributions are welcome! Whether you're fixing bugs, adding features, or impro
 - [Architecture Overview](docs/ARCHITECTURE.md)
 - [Native Build Guide](docs/NATIVE_BUILD.md)
 - [GGUF Integration](README-GGUF.md)
+- [GPU Acceleration Guide](docs/GPU_ACCELERATION.md)
 - [Contributing Guide](CONTRIBUTING.md)
 
 ---

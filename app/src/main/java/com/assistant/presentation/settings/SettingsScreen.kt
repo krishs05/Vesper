@@ -7,15 +7,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Note
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -23,17 +30,24 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.assistant.R
 
@@ -48,6 +62,39 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val exportImportState by viewModel.exportImportState.collectAsState()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Handle export/import state changes
+    LaunchedEffect(exportImportState) {
+        when (val currentState = exportImportState) {
+            is ExportImportState.ExportSuccess -> {
+                // Share the exported file
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    currentState.file
+                )
+                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = if (currentState.file.extension == "json") "application/json" else "text/markdown"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(android.content.Intent.createChooser(shareIntent, "Share Conversation"))
+                viewModel.clearExportImportState()
+            }
+            is ExportImportState.ImportSuccess -> {
+                snackbarHostState.showSnackbar("Successfully imported ${currentState.messageCount} messages")
+                viewModel.clearExportImportState()
+            }
+            is ExportImportState.Error -> {
+                snackbarHostState.showSnackbar("Error: ${currentState.message}")
+                viewModel.clearExportImportState()
+            }
+            else -> {}
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -59,7 +106,8 @@ fun SettingsScreen(
                     }
                 }
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
@@ -158,6 +206,33 @@ fun SettingsScreen(
                 Divider(modifier = Modifier.padding(vertical = 8.dp))
             }
 
+            // Conversation Backup
+            item {
+                SettingsSectionHeader("Conversation Backup")
+            }
+
+            item {
+                SettingsButton(
+                    title = "Export to JSON",
+                    icon = Icons.Default.FileDownload,
+                    onClick = { viewModel.exportConversationToJson() },
+                    isLoading = exportImportState is ExportImportState.Loading
+                )
+            }
+
+            item {
+                SettingsButton(
+                    title = "Export to Markdown",
+                    icon = Icons.Default.Download,
+                    onClick = { viewModel.exportConversationToMarkdown() },
+                    isLoading = exportImportState is ExportImportState.Loading
+                )
+            }
+
+            item {
+                Divider(modifier = Modifier.padding(vertical = 8.dp))
+            }
+
             // Actions
             item {
                 SettingsSectionHeader("Actions")
@@ -191,7 +266,7 @@ fun SettingsScreen(
             item {
                 SettingsInfoItem(
                     title = "Version",
-                    value = "1.0.0"
+                    value = "0.06 (alpha)"
                 )
             }
 
@@ -308,12 +383,14 @@ fun SettingsSlider(
 fun SettingsButton(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    isLoading: Boolean = false
 ) {
     Surface(
         onClick = onClick,
         color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium
+        shape = MaterialTheme.shapes.medium,
+        enabled = !isLoading
     ) {
         Row(
             modifier = Modifier
@@ -322,7 +399,14 @@ fun SettingsButton(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null)
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Icon(icon, contentDescription = null)
+            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge

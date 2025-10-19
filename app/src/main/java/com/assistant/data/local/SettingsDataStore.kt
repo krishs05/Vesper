@@ -33,6 +33,7 @@ class SettingsDataStore @Inject constructor(
         val ENABLE_CONTACTS = booleanPreferencesKey("enable_contacts")
         val ENABLE_NOTES = booleanPreferencesKey("enable_notes")
         val CONVERSATION_HISTORY_SIZE = intPreferencesKey("conversation_history_size")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     suspend fun setSpeechRate(rate: Float) = withContext(dispatcher) {
@@ -89,5 +90,13 @@ class SettingsDataStore @Inject constructor(
 
     fun getConversationHistorySize(): Flow<Int> {
         return context.dataStore.data.map { it[Keys.CONVERSATION_HISTORY_SIZE] ?: 10 }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) = withContext(dispatcher) {
+        context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    fun getOnboardingCompleted(): Flow<Boolean> {
+        return context.dataStore.data.map { it[Keys.ONBOARDING_COMPLETED] ?: false }
     }
 }

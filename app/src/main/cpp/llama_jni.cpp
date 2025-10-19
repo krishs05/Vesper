@@ -276,9 +276,137 @@ Java_com_assistant_data_ai_LlamaInference_generateStream(
     jfloat repeat_penalty,
     jobject callback
 ) {
-    // Implementation similar to generate() but calls callback for each token
-    // This is a simplified version - full implementation would handle streaming properly
-    LOGI("Streaming generation not yet implemented");
+    // Get context handle
+    jclass cls = env->GetObjectClass(thiz);
+    jfieldID field = env->GetFieldID(cls, "nativeHandle", "J");
+    jlong handle = env->GetLongField(thiz, field);
+
+    auto it = g_contexts.find(handle);
+    if (it == g_contexts.end()) {
+        LOGE("Invalid context handle for streaming");
+        return;
+    }
+
+    LlamaContext* llama_ctx = it->second.get();
+
+    const char* prompt_cstr = env->GetStringUTFChars(prompt, nullptr);
+    std::string prompt_str(prompt_cstr);
+    env->ReleaseStringUTFChars(prompt, prompt_cstr);
+
+    LOGI("Starting streaming generation for prompt: %s", prompt_str.c_str());
+
+    // Get callback method
+    jclass callbackClass = env->GetObjectClass(callback);
+    jmethodID callbackMethod = env->GetMethodID(callbackClass, "invoke", "(Ljava/lang/Object;)Ljava/lang/Object;");
+    if (!callbackMethod) {
+        LOGE("Failed to find callback invoke method");
+        return;
+    }
+
+    // Get vocab for tokenization
+    const llama_vocab* vocab = llama_model_get_vocab(llama_ctx->model);
+
+    // Tokenize prompt
+    std::vector<llama_token> tokens;
+    tokens.resize(prompt_str.size() + 256);
+    int n_tokens = llama_tokenize(vocab, prompt_str.c_str(), prompt_str.size(),
+                                   tokens.data(), tokens.size(), true, false);
+    if (n_tokens < 0) {
+        tokens.resize(-n_tokens);
+        n_tokens = llama_tokenize(vocab, prompt_str.c_str(), prompt_str.size(),
+                                   tokens.data(), tokens.size(), true, false);
+    }
+    if (n_tokens <= 0) {
+        LOGE("Tokenization failed or empty prompt");
+        return;
+    }
+    tokens.resize(n_tokens);
+
+    LOGI("Tokenized prompt into %d tokens", n_tokens);
+
+    // Evaluate prompt in smaller batches
+    const int batch_size = 128;
+    for (int i = 0; i < n_tokens; i += batch_size) {
+        int batch_tokens = std::min(batch_size, n_tokens - i);
+        llama_batch batch = llama_batch_get_one(tokens.data() + i, batch_tokens);
+
+        int decode_result = llama_decode(llama_ctx->ctx, batch);
+        if (decode_result != 0) {
+            LOGE("Failed to decode prompt batch at position %d", i);
+            return;
+        }
+    }
+
+    LOGI("Prompt decoded, starting token generation");
+
+    // Reset stop flag
+    llama_ctx->should_stop = false;
+
+    // Generate tokens with streaming callbacks
+    int consecutive_failures = 0;
+    const int max_failures = 3;
+
+    for (int i = 0; i < n_predict; i++) {
+        // Check stop flag
+        if (llama_ctx->should_stop) {
+            LOGI("Generation stopped by user");
+            break;
+        }
+
+        // Sample next token
+        llama_token new_token = llama_sampler_sample(llama_ctx->sampler, llama_ctx->ctx, -1);
+
+        // Check for EOS
+        if (llama_vocab_is_eog(vocab, new_token)) {
+            LOGI("EOS token encountered at position %d", i);
+            break;
+        }
+
+        // Decode token to text
+        char buf[256];
+        int len = llama_token_to_piece(vocab, new_token, buf, sizeof(buf), 0, false);
+        if (len > 0) {
+            std::string token_str(buf, len);
+
+            // Call the callback with the token
+            jstring tokenJString = env->NewStringUTF(token_str.c_str());
+            env->CallObjectMethod(callback, callbackMethod, tokenJString);
+            env->DeleteLocalRef(tokenJString);
+
+            // Check for exceptions
+            if (env->ExceptionCheck()) {
+                LOGE("Exception in callback at position %d", i);
+                env->ExceptionClear();
+                break;
+            }
+
+            consecutive_failures = 0;
+        } else {
+            LOGW("Failed to decode token at position %d", i);
+            consecutive_failures++;
+            if (consecutive_failures >= max_failures) {
+                LOGE("Too many consecutive decode failures");
+                break;
+            }
+        }
+
+        // Accept the token
+        llama_sampler_accept(llama_ctx->sampler, new_token);
+
+        // Prepare for next iteration
+        llama_batch batch = llama_batch_get_one(&new_token, 1);
+        int decode_result = llama_decode(llama_ctx->ctx, batch);
+        if (decode_result != 0) {
+            LOGE("Failed to decode token at position %d", i);
+            consecutive_failures++;
+            if (consecutive_failures >= max_failures) {
+                break;
+            }
+            continue;
+        }
+    }
+
+    LOGI("Streaming generation complete");
 }
 
 JNIEXPORT void JNICALL

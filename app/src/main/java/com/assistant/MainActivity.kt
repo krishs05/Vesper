@@ -83,13 +83,21 @@ class MainActivity : ComponentActivity() {
         } else {
             // Main app content
             val uiState by viewModel.state.collectAsStateWithLifecycle()
+            val onboardingCompleted by viewModel.getOnboardingCompleted().collectAsStateWithLifecycle(initialValue = false)
 
             AIAssistantTheme {
                 androidx.compose.material3.Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = androidx.compose.material3.MaterialTheme.colorScheme.background
                 ) {
-                    NavGraph()
+                    // Start at Chat if onboarding is complete, otherwise show Onboarding
+                    NavGraph(
+                        startDestination = if (onboardingCompleted) {
+                            com.assistant.presentation.navigation.NavRoute.Chat.path
+                        } else {
+                            com.assistant.presentation.navigation.NavRoute.Onboarding.path
+                        }
+                    )
                 }
             }
         }
