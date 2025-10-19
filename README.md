@@ -1,332 +1,433 @@
-# AI-Powered Personal Assistant - Android
+<div align="center">
 
-A modern Android application showcasing on-device AI capabilities with voice interaction, RAG (Retrieval Augmented Generation), and natural language action execution. This portfolio project demonstrates advanced Android development techniques and AI integration.
+<img src="app/src/main/res/drawable/ic_vesper_logo.png" alt="Vesper Logo" width="200"/>
 
-## 🌟 Features
+# Vesper - AI Personal Assistant
 
-### Core Capabilities
-- **Voice-Powered Interface**: Speech-to-text using Android SpeechRecognizer with real-time transcription
-- **On-Device AI**: Gemini Nano integration via Android AICore for private, fast inference
-- **Text-to-Speech**: Natural voice responses with customizable speech rate
-- **Conversational Memory**: Context-aware conversations with message history management
+[![Version](https://img.shields.io/badge/version-0.05%20(alpha)-blue)](https://github.com/krishs05/AI-app/releases)
+[![Platform](https://img.shields.io/badge/platform-Android%2013%2B-green)](https://developer.android.com/)
+[![License](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-purple)](https://kotlinlang.org/)
 
-### RAG (Retrieval Augmented Generation)
-- **Semantic Search**: ONNX Runtime-powered embedding generation for vector search
+**A privacy-focused, on-device AI assistant powered by GGUF models and llama.cpp**
+
+[Features](#-features) • [Installation](#-installation) • [Documentation](#-documentation) • [Contributing](#-contributing) • [Roadmap](#-roadmap)
+
+</div>
+
+---
+
+## 📖 About
+
+**Vesper** is an intelligent personal assistant for Android that runs entirely on your device. Built with cutting-edge on-device AI technology, Vesper ensures your conversations and data never leave your phone, providing complete privacy while delivering powerful AI capabilities.
+
+### Why Vesper?
+
+- 🔒 **100% Privacy**: All AI processing happens locally on your device
+- 🚀 **Powerful GGUF Support**: Run state-of-the-art language models like TinyLlama, Phi-2, and Llama 2
+- 🎯 **RAG Integration**: Retrieval-Augmented Generation with access to your calendar, contacts, and notes
+- 🗣️ **Voice Interface**: Natural voice conversations with speech-to-text and text-to-speech
+- ⚡ **Native Performance**: Built with llama.cpp JNI bindings for optimal speed
+- 🎨 **Modern UI**: Beautiful Material 3 design with Jetpack Compose
+
+---
+
+## ✨ Features
+
+### 🤖 AI Capabilities
+
+- **Native GGUF Model Support**: Full llama.cpp integration with JNI bindings
+- **Multiple Model Support**: Download and run TinyLlama, Phi-2, Mistral 7B, and more
+- **Custom Model Import**: Add any GGUF model from HuggingFace
+- **Configurable Performance**: Adjust CPU threads (1-8) and context length (512-4096 tokens)
+- **Smart Error Handling**: Graceful degradation with helpful error messages
+
+### 🎙️ Voice & Interaction
+
+- **Voice Input**: Real-time speech-to-text with live transcription
+- **Natural Responses**: Text-to-speech with customizable voice
+- **Conversational Memory**: Context-aware conversations with message history
+- **Streaming Responses**: Token-by-token generation for responsive feel
+
+### 🔍 RAG (Retrieval-Augmented Generation)
+
+- **Semantic Search**: ONNX Runtime-powered embedding generation
 - **Multi-Source Context**: Access to calendar events, contacts, and notes
 - **Smart Retrieval**: Cosine similarity-based relevance scoring
-- **Incremental Indexing**: Background workers for efficient data processing
+- **Background Indexing**: Automatic data processing with WorkManager
 
-### Action Execution
-- Set reminders with natural language
-- Create notes and manage information
-- Open apps by name
-- Search contacts
-- Calendar event management (add, query, modify)
-- Message composition assistance
+### 🎯 Action Execution
 
-### Background Intelligence
-- Proactive morning briefings
-- Contextual suggestions based on time and usage patterns
-- Automatic data indexing with WorkManager
-- Battery-optimized background processing
+- ✅ Set reminders with natural language
+- 📝 Create and manage notes
+- 📱 Open apps by name
+- 👥 Search and find contacts
+- 📅 Calendar event management
+- 💬 Message composition assistance
+
+### 🔧 Model Management
+
+- **Built-in Models**: TinyLlama, Phi-2, Mistral 7B, Llama 2 7B
+- **Custom Model Downloads**: Direct import from HuggingFace URLs
+- **Performance Settings**: Configure threads and context length
+- **Model Status Display**: See which model is loaded in real-time
+- **Easy Model Switching**: Load and unload models with one tap
+
+---
+
+## 🚀 Installation
+
+### Prerequisites
+
+- **Android Studio**: Hedgehog (2023.1.1) or later
+- **JDK**: 17 or higher
+- **Android Device/Emulator**: Android 13+ (SDK 33+)
+- **NDK**: 27.2.12479018 (for native builds)
+- **CMake**: 3.22.1
+
+### Quick Start
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/krishs05/AI-app.git
+   cd AI-app
+   ```
+
+2. **Initialize llama.cpp submodule**
+   ```bash
+   git submodule update --init --recursive
+   ```
+
+3. **Open in Android Studio**
+   - Launch Android Studio
+   - Select "Open an Existing Project"
+   - Navigate to the cloned directory
+
+4. **Sync and Build**
+   - Android Studio will automatically sync Gradle
+   - Wait for dependencies to download
+   - Native libraries will be built automatically
+
+5. **Run the app**
+   - Connect an Android device or start an emulator (Android 13+)
+   - Click "Run" or press `Shift + F10`
+
+### First Launch Setup
+
+1. **Download a Model**
+   - Open Settings → Model Management
+   - Choose TinyLlama 1.1B for testing (669MB)
+   - Tap "Download" and wait for completion
+
+2. **Load the Model**
+   - Tap the Play button next to the downloaded model
+   - Wait for "Model loaded successfully" message
+
+3. **Start Chatting**
+   - Return to the chat screen
+   - You'll see the model name in the header
+   - Start typing or use voice input!
+
+---
 
 ## 🏗️ Architecture
 
-This project follows **Clean Architecture** principles with clear separation of concerns:
+Vesper follows **Clean Architecture** with clear separation of concerns:
 
 ```
-app/
-├── data/              # Data layer
-│   ├── local/        # Room database (entities, DAOs)
-│   ├── repository/   # Repository implementations
-│   ├── ai/           # AI clients (Gemini Nano, Embeddings)
-│   ├── voice/        # Speech recognition & TTS
-│   ├── action/       # Action parsing & execution
-│   ├── datasource/   # Calendar, Contacts, Notes
-│   ├── worker/       # Background workers
-│   └── permission/   # Permission management
-├── domain/           # Business logic layer
-│   ├── model/        # Domain models
-│   ├── repository/   # Repository interfaces
-│   └── usecase/      # Use cases (interactors)
-└── presentation/     # UI layer
-    ├── chat/         # Chat screen (MVI)
-    ├── settings/     # Settings screen
-    ├── onboarding/   # Onboarding flow
-    ├── navigation/   # Navigation graph
-    ├── theme/        # Material 3 theming
-    └── components/   # Reusable UI components
+📁 app/
+├── 📂 data/              # Data layer
+│   ├── ai/              # AI clients (GGUF, Gemini, Embeddings)
+│   ├── local/           # Room database, DataStore
+│   ├── repository/      # Repository implementations
+│   ├── voice/           # Speech recognition & TTS
+│   ├── action/          # Action parsing & execution
+│   ├── datasource/      # Calendar, Contacts, Notes
+│   ├── worker/          # Background workers
+│   └── permission/      # Permission management
+├── 📂 domain/            # Business logic layer
+│   ├── model/           # Domain models
+│   ├── repository/      # Repository interfaces
+│   └── usecase/         # Use cases (interactors)
+├── 📂 presentation/      # UI layer
+│   ├── chat/            # Chat screen (MVI)
+│   ├── settings/        # Settings & model management
+│   ├── onboarding/      # Onboarding flow
+│   ├── navigation/      # Navigation graph
+│   ├── theme/           # Material 3 theming
+│   └── components/      # Reusable UI components
+└── 📂 cpp/               # Native layer
+    ├── llama.cpp/       # llama.cpp submodule
+    └── llama_jni.cpp    # JNI bindings
 ```
 
 ### Design Patterns
-- **MVI (Model-View-Intent)**: Unidirectional data flow for predictable state management
+
+- **MVI (Model-View-Intent)**: Unidirectional data flow for predictable state
 - **Repository Pattern**: Abstract data sources behind clean interfaces
 - **Use Case Pattern**: Encapsulate business logic in reusable components
-- **Dependency Injection**: Hilt for compile-time DI with scoped dependencies
+- **Dependency Injection**: Hilt for compile-time DI
 
-## 🔧 Tech Stack
+---
+
+## 🛠️ Tech Stack
 
 ### Core Android
-- **Language**: Kotlin 1.9.20
+- **Kotlin**: 2.1.0
 - **Min SDK**: 33 (Android 13)
-- **Target SDK**: 34
+- **Target SDK**: 36 (Android 14+)
+- **AGP**: 8.13.0
 
 ### UI Framework
-- **Jetpack Compose**: Modern declarative UI with Material 3
+- **Jetpack Compose**: Modern declarative UI
+- **Material 3**: Latest Material Design
 - **Compose BOM**: 2024.02.00
 - **Navigation Compose**: Type-safe navigation
 
 ### Architecture Components
-- **Room**: 2.6.1 - Local database with Flow support
-- **ViewModel & LiveData**: Lifecycle-aware components
-- **Hilt**: 2.48 - Dependency injection
-- **WorkManager**: 2.9.0 - Background task scheduling
+- **Room**: 2.6.1 - Local database
+- **ViewModel**: Lifecycle-aware components
+- **Hilt**: 2.54 - Dependency injection
+- **WorkManager**: 2.9.0 - Background tasks
+- **DataStore**: Preferences storage
 
 ### AI & ML
-- **Gemini Nano**: On-device LLM via Android AICore
-- **ONNX Runtime**: 1.16.0 - Embedding generation (sentence-transformers)
-- **Vector Search**: Custom cosine similarity implementation
+- **llama.cpp**: Native GGUF inference engine
+- **JNI Bindings**: Custom C++ integration
+- **ONNX Runtime**: 1.16.0 - Embedding generation
+- **Vector Search**: Cosine similarity for RAG
 
-### Coroutines & Flow
-- **Kotlin Coroutines**: 1.7.3 - Asynchronous programming
-- **Flow**: Reactive data streams
+### Native Build
+- **CMake**: 3.22.1
+- **NDK**: 27.2.12479018
+- **Target Architectures**: ARM64-v8a, x86_64
+- **STL**: c++_shared
 
 ### Additional Libraries
-- **DataStore**: Preferences storage
-- **Security Crypto**: EncryptedSharedPreferences for sensitive data
-
-## 🚀 Getting Started
-
-### Prerequisites
-- Android Studio Hedgehog (2023.1.1) or later
-- JDK 17
-- Android device/emulator with Android 13+ (SDK 33+)
-
-### Setup Instructions
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/yourusername/ai-assistant-android.git
-   cd ai-assistant-android
-   ```
-
-2. **Open in Android Studio**
-   - Open Android Studio
-   - Select "Open an Existing Project"
-   - Navigate to the cloned directory
-
-3. **Sync Gradle**
-   - Android Studio will automatically start syncing
-   - Wait for dependencies to download
-
-4. **Run the app**
-   - Connect an Android device or start an emulator (Android 13+)
-   - Click "Run" or press Shift + F10
-
-### Gemini Nano Setup
-
-⚠️ **Important**: Gemini Nano via Android AICore requires:
-- Android 14+ (SDK 34+) for full support
-- Google Play Services 
-- Device support (limited availability as of 2024)
-
-**Current Implementation**: The app includes a mock implementation for development/testing. To use the actual Gemini Nano:
-
-1. Add AICore dependency (when officially released):
-   ```kotlin
-   implementation("com.google.android.aicore:aicore:x.x.x")
-   ```
-
-2. Update `GeminiNanoClient.kt` to use real AICore API:
-   ```kotlin
-   // Replace mock implementation with:
-   private val aiCore = AICore.getInstance(context)
-   ```
-
-3. Check device compatibility:
-   ```kotlin
-   val isSupported = AICore.isSupported(context)
-   ```
-
-### ONNX Model Setup (Optional)
-
-For real semantic search with embeddings:
-
-1. Download `all-MiniLM-L6-v2` ONNX model:
-   ```bash
-   # Download from Hugging Face
-   wget https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/main/onnx/model.onnx
-   ```
-
-2. Place model in `app/src/main/assets/models/`
-
-3. Update `EmbeddingGenerator.kt` to load the model:
-   ```kotlin
-   private fun loadModel(): OrtSession {
-       val modelBytes = context.assets.open("models/model.onnx").readBytes()
-       return ortEnvironment.createSession(modelBytes)
-   }
-   ```
-
-## 📱 Permissions
-
-The app requires the following permissions:
-
-### Essential
-- `RECORD_AUDIO`: Voice input functionality
-
-### Optional (for full features)
-- `READ_CALENDAR`, `WRITE_CALENDAR`: Calendar integration
-- `READ_CONTACTS`: Contact access for communication
-- `POST_NOTIFICATIONS`: Proactive suggestions
-- `SCHEDULE_EXACT_ALARM`: Precise reminders
-
-Users can grant permissions during onboarding or later in settings.
-
-## 🎯 Key Use Cases
-
-### 1. Voice Conversation
-```kotlin
-// User speaks: "Remind me to call John tomorrow at 2 PM"
-// System:
-// 1. Transcribes speech
-// 2. Retrieves context (John's contact info, calendar availability)
-// 3. Generates AI response
-// 4. Parses action (SetReminder)
-// 5. Executes reminder creation
-// 6. Speaks confirmation
-```
-
-### 2. RAG Context Retrieval
-```kotlin
-// User: "When is my next meeting?"
-// System:
-// 1. Generates query embedding
-// 2. Searches calendar embeddings
-// 3. Finds relevant events by cosine similarity
-// 4. Passes context to LLM
-// 5. LLM generates natural response
-```
-
-### 3. Proactive Suggestions
-```kotlin
-// Morning briefing (via WorkManager):
-// 1. Checks calendar for today's events
-// 2. Generates summary with Gemini Nano
-// 3. Shows notification with briefing
-```
-
-## 🧪 Testing
-
-### Unit Tests
-```bash
-./gradlew test
-```
-
-### Instrumented Tests
-```bash
-./gradlew connectedAndroidTest
-```
-
-### Test Coverage
-- Repository layer: Mock Room DAOs
-- Use cases: Test business logic with fake repositories
-- ViewModels: Test state transformations
-
-## 🔒 Security & Privacy
-
-- **On-Device Processing**: All AI inference happens locally (no cloud calls)
-- **Encrypted Storage**: Sensitive data encrypted with Android Security Crypto
-- **Permission Controls**: Granular permission management
-- **Data Privacy**: User data never leaves the device
-
-## 📊 Performance Considerations
-
-### Battery Optimization
-- WorkManager constraints (charging, idle)
-- Doze mode handling
-- Efficient background processing
-
-### Memory Management
-- Room pagination for large datasets
-- Lazy loading of embeddings
-- Proper coroutine lifecycle management
-
-### AI Inference Optimization
-- Model caching and warming
-- Batch embedding generation
-- Streaming responses to reduce latency
-
-## 🛠️ Development Decisions
-
-### Why Gemini Nano?
-- On-device processing for privacy
-- Low latency compared to cloud APIs
-- Works offline
-- Designed for mobile hardware
-
-### Why ONNX Runtime?
-- Cross-platform embedding generation
-- Optimized for mobile inference
-- Standard model format
-- Good performance on Android
-
-### Why MVI over MVVM?
-- Unidirectional data flow
-- Predictable state management
-- Better for complex UI states
-- Easier to test and debug
-
-### Why Clean Architecture?
-- Clear separation of concerns
-- Testable business logic
-- Easy to swap implementations
-- Scalable codebase
-
-## 🚧 Known Limitations
-
-1. **Gemini Nano Availability**: Limited device support as of 2024
-2. **Mock Implementations**: Some features use mocks for demo purposes
-3. **Action Parsing**: Simple regex-based parsing (could use more sophisticated NLP)
-4. **Embedding Model**: Requires ONNX model file for production use
-
-## 🔮 Future Enhancements
-
-- [ ] Multi-language support
-- [ ] Custom wake word detection
-- [ ] Integration with more data sources (emails, messages)
-- [ ] Advanced action chaining
-- [ ] User preference learning
-- [ ] Export/import conversation history
-- [ ] Widgets for quick access
-
-## 📝 License
-
-This project is created as a portfolio demonstration. Feel free to use it as reference for your own projects.
-
-## 👤 Author
-
-**Your Name**
-- Portfolio: [yourportfolio.com](https://yourportfolio.com)
-- LinkedIn: [linkedin.com/in/yourprofile](https://linkedin.com/in/yourprofile)
-- GitHub: [@yourusername](https://github.com/yourusername)
-
-## 🙏 Acknowledgments
-
-- Google for Gemini Nano and Android AICore
-- Microsoft for ONNX Runtime
-- Sentence-Transformers team for embedding models
-- Android community for excellent libraries and tools
-
-## 📚 Resources
-
-- [Android AICore Documentation](https://developer.android.com/)
-- [Jetpack Compose Guidelines](https://developer.android.com/jetpack/compose)
-- [Clean Architecture by Uncle Bob](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
-- [ONNX Runtime Android](https://onnxruntime.ai/docs/tutorials/mobile/android.html)
-- [Sentence Transformers](https://www.sbert.net/)
+- **OkHttp**: 4.12.0 - Model downloads
+- **Kotlin Coroutines**: 1.7.3 - Async programming
+- **Security Crypto**: Encrypted preferences
+- **Compose Markdown**: Markdown rendering
 
 ---
 
-**Note**: This is a portfolio/demonstration project. For production use, additional error handling, testing, accessibility features, and optimizations would be required.
+## 📱 Permissions
 
+### Essential
+- `RECORD_AUDIO` - Voice input functionality
+
+### Optional (for full features)
+- `READ_CALENDAR`, `WRITE_CALENDAR` - Calendar integration
+- `READ_CONTACTS` - Contact access
+- `POST_NOTIFICATIONS` - Proactive suggestions
+- `SCHEDULE_EXACT_ALARM` - Precise reminders
+
+All permissions are requested at runtime with clear explanations.
+
+---
+
+## 🐛 Known Issues
+
+### Critical
+- ⚠️ **Inference Stability**: Some models may crash on first run - reload model if this happens
+- ⚠️ **Memory Usage**: Large models (7B+) require 4GB+ RAM
+- ⚠️ **Emulator Performance**: x86_64 emulators are slower than ARM64 devices
+
+### Minor
+- 🔸 Model download progress may not update smoothly
+- 🔸 Voice recognition requires internet for some devices
+- 🔸 First inference after loading model is slower (model warm-up)
+
+### Workarounds
+- **Crash on inference**: Reload the model and try again
+- **Slow performance**: Reduce thread count to 1 in Performance Settings
+- **Out of memory**: Use smaller models (TinyLlama, Phi-2)
+
+---
+
+## 🔮 Roadmap
+
+### Version 0.06 (Next Release)
+- [ ] Streaming token generation with live updates
+- [ ] Model quantization options (Q2, Q3, Q4, Q5, Q8)
+- [ ] GPU acceleration support (Vulkan backend)
+- [ ] Improved error messages and recovery
+- [ ] Model download pause/resume
+- [ ] Conversation export/import
+
+### Version 0.07
+- [ ] Multi-language support (Spanish, French, German)
+- [ ] Custom system prompts
+- [ ] Fine-tuning support for personalization
+- [ ] Advanced RAG with web search
+- [ ] Voice wake word detection
+- [ ] Widgets for quick access
+
+### Version 0.08
+- [ ] Multi-modal support (image understanding)
+- [ ] Plugin system for extensibility
+- [ ] Cloud sync (optional, encrypted)
+- [ ] Advanced analytics and insights
+- [ ] Accessibility improvements
+- [ ] Tablet and foldable support
+
+### Long-term Vision
+- [ ] iOS version with shared Kotlin Multiplatform logic
+- [ ] Desktop companion app
+- [ ] Developer API for third-party integrations
+- [ ] Community model marketplace
+- [ ] Offline voice recognition
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Whether you're fixing bugs, adding features, or improving documentation, your help is appreciated.
+
+### How to Contribute
+
+1. **Fork the repository**
+2. **Create a feature branch**
+   ```bash
+   git checkout -b feature/amazing-feature
+   ```
+3. **Make your changes**
+4. **Test thoroughly**
+5. **Commit your changes**
+   ```bash
+   git commit -m "Add amazing feature"
+   ```
+6. **Push to your fork**
+   ```bash
+   git push origin feature/amazing-feature
+   ```
+7. **Open a Pull Request**
+
+### Development Guidelines
+
+- Follow existing code style and architecture
+- Write clear commit messages
+- Add tests for new features
+- Update documentation as needed
+- Test on both ARM64 and x86_64 architectures
+
+### Areas for Contribution
+
+- 🐛 Bug fixes and stability improvements
+- 📝 Documentation improvements
+- 🌐 Translations and localization
+- ✨ New features and enhancements
+- 🎨 UI/UX improvements
+- 🧪 Test coverage expansion
+
+---
+
+## 📚 Documentation
+
+### For Users
+- [Getting Started Guide](docs/GETTING_STARTED.md)
+- [Model Management](docs/MODELS.md)
+- [Voice Commands](docs/VOICE_COMMANDS.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md)
+
+### For Developers
+- [Architecture Overview](docs/ARCHITECTURE.md)
+- [Native Build Guide](docs/NATIVE_BUILD.md)
+- [GGUF Integration](README-GGUF.md)
+- [Contributing Guide](CONTRIBUTING.md)
+
+---
+
+## 🔒 Privacy & Security
+
+- **100% On-Device**: All AI processing happens locally
+- **No Cloud Calls**: Your conversations never leave your device
+- **Encrypted Storage**: Sensitive data protected with Android Security Crypto
+- **Permission Controls**: Granular permission management
+- **Open Source**: Full transparency - audit the code yourself
+
+---
+
+## 📄 License
+
+This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
+
+### Why MIT?
+- ✅ Free to use, modify, and distribute
+- ✅ Commercial use allowed
+- ✅ Simple and permissive
+- ✅ Compatible with most dependencies
+- ✅ Great for learning and portfolio projects
+
+---
+
+## 👤 Author
+
+**Krish Sawhney**
+
+- 🌐 Portfolio: [krish-sawhney-portfolio.vercel.app](https://krish-sawhney-portfolio.vercel.app)
+- 💻 GitHub: [@krishs05](https://github.com/krishs05)
+- 📧 Contact: [Through Portfolio](https://krish-sawhney-portfolio.vercel.app)
+
+---
+
+## 🙏 Acknowledgments
+
+Special thanks to:
+
+- **[llama.cpp](https://github.com/ggerganov/llama.cpp)** - Georgi Gerganov for the amazing C++ inference engine
+- **[Hugging Face](https://huggingface.co/)** - For hosting thousands of GGUF models
+- **Google** - For Gemini Nano and Android AICore
+- **Microsoft** - For ONNX Runtime
+- **Sentence-Transformers** - For embedding models
+- **Android Community** - For excellent libraries and tools
+- **TheBloke** - For quantized GGUF model conversions
+
+---
+
+## 📊 Project Stats
+
+- **Lines of Code**: ~15,000+
+- **Languages**: Kotlin (90%), C++ (8%), Other (2%)
+- **Architecture Layers**: 3 (Data, Domain, Presentation)
+- **Native Libraries**: llama.cpp, ggml, ONNX Runtime
+- **Supported Models**: 100+ from HuggingFace
+- **Active Development**: Yes
+
+---
+
+## 🔗 Related Projects
+
+- [llama.cpp](https://github.com/ggerganov/llama.cpp) - C++ inference engine
+- [Ollama](https://ollama.ai/) - Desktop AI model runner
+- [LocalAI](https://github.com/go-skynet/LocalAI) - Self-hosted AI alternative
+- [PrivateGPT](https://github.com/imartinez/privateGPT) - Privacy-focused document QA
+
+---
+
+## 📞 Support
+
+Need help? Have questions?
+
+- 📖 Check the [Documentation](docs/)
+- 🐛 [Report a Bug](https://github.com/krishs05/AI-app/issues/new?template=bug_report.md)
+- 💡 [Request a Feature](https://github.com/krishs05/AI-app/issues/new?template=feature_request.md)
+- 💬 [Start a Discussion](https://github.com/krishs05/AI-app/discussions)
+
+---
+
+## ⭐ Star History
+
+If you find Vesper useful, please consider giving it a star! It helps others discover the project.
+
+[![Star History Chart](https://api.star-history.com/svg?repos=krishs05/AI-app&type=Date)](https://star-history.com/#krishs05/AI-app&Date)
+
+---
+
+<div align="center">
+
+**Built with ❤️ for privacy-conscious AI enthusiasts**
+
+[⬆ Back to Top](#vesper---ai-personal-assistant)
+
+</div>
