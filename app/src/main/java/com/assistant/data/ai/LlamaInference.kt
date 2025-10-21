@@ -13,18 +13,48 @@ class LlamaInference {
     companion object {
         private const val TAG = "LlamaInference"
 
+        @Volatile
+        private var libraryLoaded = false
+        private var loadError: Throwable? = null
+
         init {
             try {
                 System.loadLibrary("llama-jni")
-                Log.d(TAG, "Native llama-jni library loaded successfully")
+                libraryLoaded = true
+                Log.d(TAG, "✓ Native llama-jni library loaded successfully")
             } catch (e: UnsatisfiedLinkError) {
-                Log.e(TAG, "Failed to load llama-jni library. Make sure to build native libraries.", e)
-                Log.e(TAG, "See docs/NATIVE_BUILD.md for instructions on building llama.cpp for Android")
+                libraryLoaded = false
+                loadError = e
+                Log.e(TAG, "✗ CRITICAL: Failed to load llama-jni native library!", e)
+                Log.e(TAG, "Error details: ${e.message}")
+                Log.e(TAG, "This means GGUF models will NOT work!")
+                Log.e(TAG, "Make sure native libraries are built. See docs/NATIVE_BUILD.md")
+            } catch (e: Exception) {
+                libraryLoaded = false
+                loadError = e
+                Log.e(TAG, "✗ Unexpected error loading llama-jni library", e)
             }
         }
+
+        fun isLibraryLoaded(): Boolean = libraryLoaded
+        fun getLoadError(): Throwable? = loadError
     }
 
     private var nativeHandle: Long = 0
+
+    /**
+     * Check if native library is loaded before calling native methods
+     */
+    private fun ensureLibraryLoaded() {
+        if (!libraryLoaded) {
+            val error = loadError ?: Exception("Native library not loaded")
+            throw IllegalStateException(
+                "Cannot use LlamaInference: Native library 'llama-jni' failed to load. " +
+                "Make sure to build the native libraries first. " +
+                "Error: ${error.message}", error
+            )
+        }
+    }
 
     /**
      * Get the number of CPU cores available

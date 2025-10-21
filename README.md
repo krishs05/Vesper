@@ -4,7 +4,7 @@
 
 # Vesper - AI Personal Assistant
 
-[![Version](https://img.shields.io/badge/version-0.06%20(alpha)-blue)](https://github.com/krishs05/AI-app/releases)
+[![Version](https://img.shields.io/badge/version-0.065%20(alpha)-blue)](https://github.com/krishs05/AI-app/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%2013%2B-green)](https://developer.android.com/)
 [![License](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-purple)](https://kotlinlang.org/)
@@ -249,7 +249,13 @@ All permissions are requested at runtime with clear explanations.
 
 ## 🔮 Roadmap
 
-### Version 0.06 (Current Development)
+### Version 0.065 (Current - Hotfix)
+- [x] **Fixed OpenMP crashes** - Migrated to pthreads for stable multi-threading
+- [x] **Improved LLM output quality** - ChatML format with adaptive sampling
+- [x] **Enhanced disk space handling** - Pre-download validation with safety margins
+- [x] **Better inference parameters** - Reduced temperature and optimized token generation
+
+### Version 0.06 (Released)
 - [x] Streaming token generation with live updates
 - [x] Model quantization display (Q2, Q3, Q4, Q5, Q8)
 - [x] GPU acceleration support (Vulkan backend documentation)

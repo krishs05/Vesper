@@ -45,14 +45,18 @@ class ChatViewModel @Inject constructor(
 
     init {
         loadMessages()
-        updateCurrentModel()
+        observeModelChanges()
     }
 
-    private fun updateCurrentModel() {
-        val currentModel = ggufModelManager.getCurrentModel()
-        _state.value = _state.value.copy(
-            currentModelName = currentModel?.displayName
-        )
+    private fun observeModelChanges() {
+        viewModelScope.launch {
+            ggufModelManager.currentModelFlow.collect { model ->
+                _state.value = _state.value.copy(
+                    currentModelName = model?.displayName
+                )
+                Log.d(TAG, "Model state updated: ${model?.displayName ?: "No model loaded"}")
+            }
+        }
     }
 
     fun handleIntent(intent: ChatIntent) {

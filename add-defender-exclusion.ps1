@@ -1,7 +1,7 @@
 # Run this script as Administrator to add the project to Windows Defender exclusions
 # This will prevent Windows Defender from locking Gradle build files
 
-$projectPath = "D:\Projects\AI-app"
+$projectPath = "D:\Projects\Vesper"
 
 Write-Host "Adding Windows Defender exclusion for: $projectPath" -ForegroundColor Yellow
 

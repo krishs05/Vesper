@@ -266,7 +266,7 @@ fun SettingsScreen(
             item {
                 SettingsInfoItem(
                     title = "Version",
-                    value = "0.06 (alpha)"
+                    value = "0.065 (alpha)"
                 )
             }
 

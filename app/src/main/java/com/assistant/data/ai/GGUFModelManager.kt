@@ -13,6 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -23,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import android.os.StatFs
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -79,8 +83,66 @@ class GGUFModelManager @Inject constructor(
     // Model loading mutex to prevent concurrent model loads
     private val modelLoadMutex = Mutex()
 
+    // Model state flow for UI synchronization
+    private val _currentModelFlow = MutableStateFlow<GGUFModel?>(null)
+    val currentModelFlow: StateFlow<GGUFModel?> = _currentModelFlow.asStateFlow()
+
     init {
         modelsDir.mkdirs()
+    }
+
+    /**
+     * Get available disk space in bytes
+     */
+    private fun getAvailableDiskSpace(): Long {
+        return try {
+            val stat = StatFs(modelsDir.absolutePath)
+            stat.availableBlocksLong * stat.blockSizeLong
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to get available disk space", e)
+            0L
+        }
+    }
+
+    /**
+     * Check if there's enough disk space for a download
+     * Requires 1.2x the file size to account for temporary files and safety margin
+     */
+    private fun hasEnoughDiskSpace(requiredBytes: Long): Boolean {
+        val availableBytes = getAvailableDiskSpace()
+        val requiredWithBuffer = (requiredBytes * 1.2).toLong() // 20% safety margin
+        Log.d(TAG, "Available space: ${availableBytes / (1024 * 1024)}MB, Required: ${requiredWithBuffer / (1024 * 1024)}MB")
+        return availableBytes >= requiredWithBuffer
+    }
+
+    /**
+     * Format bytes to human-readable size
+     */
+    private fun formatBytes(bytes: Long): String {
+        return when {
+            bytes >= 1024 * 1024 * 1024 -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+            bytes >= 1024 * 1024 -> "%.2f MB".format(bytes / (1024.0 * 1024.0))
+            bytes >= 1024 -> "%.2f KB".format(bytes / 1024.0)
+            else -> "$bytes bytes"
+        }
+    }
+
+    /**
+     * Parse model size string to bytes (e.g., "1.6GB" -> bytes)
+     */
+    private fun parseSizeToBytes(sizeString: String): Long {
+        return try {
+            val size = sizeString.replace(Regex("[^0-9.]"), "").toDoubleOrNull() ?: 0.0
+            when {
+                sizeString.contains("GB", ignoreCase = true) -> (size * 1024 * 1024 * 1024).toLong()
+                sizeString.contains("MB", ignoreCase = true) -> (size * 1024 * 1024).toLong()
+                sizeString.contains("KB", ignoreCase = true) -> (size * 1024).toLong()
+                else -> size.toLong()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse size: $sizeString", e)
+            0L
+        }
     }
 
     /**
@@ -189,33 +251,67 @@ class GGUFModelManager @Inject constructor(
             val body = response.body ?: throw IOException("Empty response body")
             val contentLength = body.contentLength()
 
-            val outputStream = FileOutputStream(modelFile)
-            val inputStream = body.byteStream()
-
-            val buffer = ByteArray(8192)
-            var bytesRead: Int
-            var totalBytesRead = 0L
-
-            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                outputStream.write(buffer, 0, bytesRead)
-                totalBytesRead += bytesRead
-
-                if (contentLength > 0) {
-                    val progress = totalBytesRead.toFloat() / contentLength.toFloat()
-                    onProgress(progress)
-                    emit(Result.success(progress))
-                }
+            // Check disk space before starting download
+            if (contentLength > 0 && !hasEnoughDiskSpace(contentLength)) {
+                val availableSpace = getAvailableDiskSpace()
+                val requiredSpace = (contentLength * 1.2).toLong()
+                val errorMessage = "Insufficient disk space. Available: ${formatBytes(availableSpace)}, Required: ${formatBytes(requiredSpace)} (including 20% buffer)"
+                Log.e(TAG, errorMessage)
+                response.close()
+                emit(Result.failure(IOException(errorMessage)))
+                return@flow
             }
 
-            outputStream.flush()
-            outputStream.close()
-            inputStream.close()
+            FileOutputStream(modelFile).use { outputStream ->
+                body.byteStream().use { inputStream ->
+                    val buffer = ByteArray(8192)
+                    var bytesRead: Int
+                    var totalBytesRead = 0L
+
+                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                        outputStream.write(buffer, 0, bytesRead)
+                        totalBytesRead += bytesRead
+
+                        if (contentLength > 0) {
+                            val progress = totalBytesRead.toFloat() / contentLength.toFloat()
+                            onProgress(progress)
+                            emit(Result.success(progress))
+                        }
+                    }
+
+                    outputStream.flush()
+                }
+            }
 
             Log.d(TAG, "Downloaded ${customModel.displayName}")
             emit(Result.success(1.0f))
         } catch (e: Exception) {
             Log.e(TAG, "Failed to download custom model", e)
-            emit(Result.failure(e))
+
+            // Handle ENOSPC (No space left on device) errors specifically
+            val isOutOfSpace = e is IOException &&
+                (e.message?.contains("ENOSPC", ignoreCase = true) == true ||
+                 e.message?.contains("No space left", ignoreCase = true) == true)
+
+            if (isOutOfSpace) {
+                // Clean up partial file on disk space error
+                val modelFile = File(modelsDir, customModel.fileName)
+                if (modelFile.exists()) {
+                    try {
+                        modelFile.delete()
+                        Log.d(TAG, "Cleaned up partial file due to out of space error")
+                    } catch (deleteError: Exception) {
+                        Log.e(TAG, "Failed to delete partial file", deleteError)
+                    }
+                }
+
+                val availableSpace = getAvailableDiskSpace()
+                val errorMessage = "Download failed: Insufficient disk space. Available: ${formatBytes(availableSpace)}. Please free up space and try again."
+
+                emit(Result.failure(IOException(errorMessage, e)))
+            } else {
+                emit(Result.failure(e))
+            }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -232,14 +328,21 @@ class GGUFModelManager @Inject constructor(
             // Unload current model if any
             unloadModel()
 
-            Log.d(TAG, "Loading custom GGUF model ${customModel.displayName} from ${modelFile.absolutePath}")
+            Log.d(TAG, "=== Loading Custom GGUF Model ===")
+            Log.d(TAG, "Model: ${customModel.displayName}")
+            Log.d(TAG, "Path: ${modelFile.absolutePath}")
+            Log.d(TAG, "File exists: ${modelFile.exists()}")
+            Log.d(TAG, "File size: ${modelFile.length() / (1024 * 1024)} MB")
 
             // Create native llama.cpp inference instance
             llamaInference = LlamaInference()
+            Log.d(TAG, "LlamaInference instance created")
 
             // Get CPU core count
             val cpuCores = try {
-                llamaInference!!.getCpuCoreCount()
+                val cores = llamaInference!!.getCpuCoreCount()
+                Log.d(TAG, "CPU cores detected: $cores")
+                cores
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to get CPU core count, defaulting to 1", e)
                 1
@@ -248,17 +351,26 @@ class GGUFModelManager @Inject constructor(
             // Get user preferences
             val preferredThreadCount = modelPreferences.threadCount.first()
             val contextLength = modelPreferences.contextLength.first()
+
+            // Use user's preferred thread count, bounded by available CPU cores
+            // NOTE: OpenMP has been DISABLED in CMakeLists.txt (see app/src/main/cpp/CMakeLists.txt)
+            // Now using pthreads/C++11 threads which work correctly on Android without crashing
             val threadCount = preferredThreadCount.coerceIn(1, cpuCores)
 
-            Log.d(TAG, "CPU cores: $cpuCores, using $threadCount threads")
+            Log.d(TAG, "Model configuration:")
+            Log.d(TAG, "  - Context length: $contextLength")
+            Log.d(TAG, "  - Preferred threads: $preferredThreadCount")
+            Log.d(TAG, "  - Using threads: $threadCount (pthreads backend - safe for multi-threading)")
 
             // Load the model
+            Log.d(TAG, "Calling native loadModel...")
             val loaded = llamaInference!!.loadModel(
                 modelPath = modelFile.absolutePath,
                 nCtx = contextLength,
                 nThreads = threadCount,
                 nGpuLayers = 0
             )
+            Log.d(TAG, "Native loadModel returned: $loaded")
 
             if (!loaded) {
                 llamaInference = null
@@ -268,6 +380,7 @@ class GGUFModelManager @Inject constructor(
             }
 
             currentModel = GGUFModel(null, llamaInference!!, customModel)
+            _currentModelFlow.value = currentModel
             Log.d(TAG, "Successfully loaded custom GGUF model ${customModel.displayName}")
             Result.success(Unit)
         } catch (e: Exception) {
@@ -432,6 +545,52 @@ class GGUFModelManager @Inject constructor(
     }
 
     /**
+     * Clean up orphaned temporary files from failed downloads
+     * Call this on app startup or when storage is low
+     */
+    fun cleanupOrphanedTempFiles(): Int {
+        var cleanedCount = 0
+        try {
+            modelsDir.listFiles()?.forEach { file ->
+                if (file.name.endsWith(TEMP_FILE_SUFFIX)) {
+                    // Check if there's an active download for this file
+                    val fileName = file.name.removeSuffix(TEMP_FILE_SUFFIX)
+                    val downloadState = downloadStates[fileName]
+
+                    if (downloadState == null || downloadState.state != DownloadState.DOWNLOADING) {
+                        // No active download, safe to delete
+                        if (file.delete()) {
+                            cleanedCount++
+                            Log.d(TAG, "Cleaned up orphaned temp file: ${file.name}")
+                        }
+                    }
+                }
+            }
+            Log.d(TAG, "Cleaned up $cleanedCount orphaned temp files")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to clean up temp files", e)
+        }
+        return cleanedCount
+    }
+
+    /**
+     * Get total disk space used by downloaded models
+     */
+    fun getModelsStorageUsage(): Long {
+        var totalSize = 0L
+        try {
+            modelsDir.listFiles()?.forEach { file ->
+                if (!file.name.endsWith(TEMP_FILE_SUFFIX)) {
+                    totalSize += file.length()
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to calculate storage usage", e)
+        }
+        return totalSize
+    }
+
+    /**
      * Download a model from HuggingFace (legacy method - calls resumable version)
      */
     suspend fun downloadModel(modelType: ModelType, onProgress: (Float) -> Unit = {}): Flow<Result<Float>> {
@@ -459,11 +618,26 @@ class GGUFModelManager @Inject constructor(
                 return@flow
             }
 
+            // Check disk space before starting download
+            val existingBytes = if (tempFile.exists()) tempFile.length() else 0L
+            val estimatedSize = parseSizeToBytes(modelType.size)
+            val remainingBytes = estimatedSize - existingBytes
+
+            if (!hasEnoughDiskSpace(remainingBytes)) {
+                val availableSpace = getAvailableDiskSpace()
+                val requiredSpace = (remainingBytes * 1.2).toLong()
+                val errorMessage = "Insufficient disk space. Available: ${formatBytes(availableSpace)}, Required: ${formatBytes(requiredSpace)} (including 20% buffer)"
+                Log.e(TAG, errorMessage)
+                downloadStates[modelType.fileName] = DownloadProgress(
+                    state = DownloadState.FAILED
+                )
+                emit(Result.failure(IOException(errorMessage)))
+                return@flow
+            }
+
             // Reset cancellation flag
             downloadCancellations[modelType.fileName] = false
 
-            // Determine resume point
-            val existingBytes = if (tempFile.exists()) tempFile.length() else 0L
             Log.d(TAG, "Starting download of ${modelType.displayName} from byte $existingBytes")
 
             // Build request with Range header for resume
@@ -500,51 +674,48 @@ class GGUFModelManager @Inject constructor(
             )
 
             // Open output stream in append mode if resuming
-            val outputStream = FileOutputStream(tempFile, existingBytes > 0)
-            val inputStream = body.byteStream()
+            FileOutputStream(tempFile, existingBytes > 0).use { outputStream ->
+                body.byteStream().use { inputStream ->
+                    val buffer = ByteArray(8192)
+                    var bytesRead: Int
+                    var totalBytesRead = existingBytes
 
-            val buffer = ByteArray(8192)
-            var bytesRead: Int
-            var totalBytesRead = existingBytes
+                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                        // Check for cancellation
+                        if (downloadCancellations[modelType.fileName] == true) {
+                            Log.d(TAG, "Download paused by user")
+                            outputStream.flush()
 
-            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                // Check for cancellation
-                if (downloadCancellations[modelType.fileName] == true) {
-                    Log.d(TAG, "Download paused by user")
+                            downloadStates[modelType.fileName] = DownloadProgress(
+                                bytesDownloaded = totalBytesRead,
+                                totalBytes = contentLength,
+                                state = DownloadState.PAUSED
+                            )
+                            emit(Result.failure(Exception("Download paused")))
+                            return@flow
+                        }
+
+                        outputStream.write(buffer, 0, bytesRead)
+                        totalBytesRead += bytesRead
+
+                        if (contentLength > 0) {
+                            val progress = totalBytesRead.toFloat() / contentLength.toFloat()
+
+                            // Update state
+                            downloadStates[modelType.fileName] = DownloadProgress(
+                                bytesDownloaded = totalBytesRead,
+                                totalBytes = contentLength,
+                                state = DownloadState.DOWNLOADING
+                            )
+
+                            onProgress(progress)
+                            emit(Result.success(progress))
+                        }
+                    }
+
                     outputStream.flush()
-                    outputStream.close()
-                    inputStream.close()
-
-                    downloadStates[modelType.fileName] = DownloadProgress(
-                        bytesDownloaded = totalBytesRead,
-                        totalBytes = contentLength,
-                        state = DownloadState.PAUSED
-                    )
-                    emit(Result.failure(Exception("Download paused")))
-                    return@flow
-                }
-
-                outputStream.write(buffer, 0, bytesRead)
-                totalBytesRead += bytesRead
-
-                if (contentLength > 0) {
-                    val progress = totalBytesRead.toFloat() / contentLength.toFloat()
-
-                    // Update state
-                    downloadStates[modelType.fileName] = DownloadProgress(
-                        bytesDownloaded = totalBytesRead,
-                        totalBytes = contentLength,
-                        state = DownloadState.DOWNLOADING
-                    )
-
-                    onProgress(progress)
-                    emit(Result.success(progress))
                 }
             }
-
-            outputStream.flush()
-            outputStream.close()
-            inputStream.close()
 
             // Rename temp file to final file
             if (tempFile.renameTo(modelFile)) {
@@ -560,10 +731,36 @@ class GGUFModelManager @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to download model", e)
-            downloadStates[modelType.fileName] = downloadStates[modelType.fileName]?.copy(
-                state = DownloadState.FAILED
-            ) ?: DownloadProgress(state = DownloadState.FAILED)
-            emit(Result.failure(e))
+
+            // Handle ENOSPC (No space left on device) errors specifically
+            val isOutOfSpace = e is IOException &&
+                (e.message?.contains("ENOSPC", ignoreCase = true) == true ||
+                 e.message?.contains("No space left", ignoreCase = true) == true)
+
+            if (isOutOfSpace) {
+                // Clean up temp file on disk space error
+                val tempFile = File(modelsDir, modelType.fileName + TEMP_FILE_SUFFIX)
+                if (tempFile.exists()) {
+                    try {
+                        tempFile.delete()
+                        Log.d(TAG, "Cleaned up temp file due to out of space error")
+                    } catch (deleteError: Exception) {
+                        Log.e(TAG, "Failed to delete temp file", deleteError)
+                    }
+                }
+
+                val availableSpace = getAvailableDiskSpace()
+                val estimatedSize = parseSizeToBytes(modelType.size)
+                val errorMessage = "Download failed: Insufficient disk space. Available: ${formatBytes(availableSpace)}, Required: ${formatBytes(estimatedSize)}. Please free up space and try again."
+
+                downloadStates[modelType.fileName] = DownloadProgress(state = DownloadState.FAILED)
+                emit(Result.failure(IOException(errorMessage, e)))
+            } else {
+                downloadStates[modelType.fileName] = downloadStates[modelType.fileName]?.copy(
+                    state = DownloadState.FAILED
+                ) ?: DownloadProgress(state = DownloadState.FAILED)
+                emit(Result.failure(e))
+            }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -585,35 +782,49 @@ class GGUFModelManager @Inject constructor(
                 unloadModel()
 
             val modelFile = File(modelsDir, modelType.fileName)
-            Log.d(TAG, "Loading GGUF model ${modelType.displayName} from ${modelFile.absolutePath}")
+            Log.d(TAG, "=== Loading GGUF Model ===")
+            Log.d(TAG, "Model: ${modelType.displayName}")
+            Log.d(TAG, "Path: ${modelFile.absolutePath}")
+            Log.d(TAG, "File exists: ${modelFile.exists()}")
+            Log.d(TAG, "File size: ${modelFile.length() / (1024 * 1024)} MB")
 
             // Create native llama.cpp inference instance
             llamaInference = LlamaInference()
+            Log.d(TAG, "LlamaInference instance created")
 
             // Get CPU core count
             val cpuCores = try {
-                llamaInference!!.getCpuCoreCount()
+                val cores = llamaInference!!.getCpuCoreCount()
+                Log.d(TAG, "CPU cores detected: $cores")
+                cores
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to get CPU core count, defaulting to 1", e)
                 1
             }
 
-            // Get user preferences for context length
+            // Get user preferences
+            val preferredThreadCount = modelPreferences.threadCount.first()
             val contextLength = modelPreferences.contextLength.first()
 
-            // IMPORTANT: Force thread count to 1 to prevent OpenMP crashes
-            // Multi-threading with llama.cpp on Android causes crashes during inference
-            // This is a known issue with OpenMP on Android when using parallel batch processing
-            val threadCount = 1
-            Log.d(TAG, "CPU cores: $cpuCores, using $threadCount threads (forced to 1 for stability)")
+            // Use user's preferred thread count, bounded by available CPU cores
+            // NOTE: OpenMP has been DISABLED in CMakeLists.txt (see app/src/main/cpp/CMakeLists.txt)
+            // Now using pthreads/C++11 threads which work correctly on Android without crashing
+            val threadCount = preferredThreadCount.coerceIn(1, cpuCores)
+
+            Log.d(TAG, "Model configuration:")
+            Log.d(TAG, "  - Context length: $contextLength")
+            Log.d(TAG, "  - Preferred threads: $preferredThreadCount")
+            Log.d(TAG, "  - Using threads: $threadCount (pthreads backend - safe for multi-threading)")
 
             // Load the model
+            Log.d(TAG, "Calling native loadModel...")
             val loaded = llamaInference!!.loadModel(
                 modelPath = modelFile.absolutePath,
                 nCtx = contextLength,
                 nThreads = threadCount,
                 nGpuLayers = 0 // CPU only for compatibility, set > 0 for GPU
             )
+            Log.d(TAG, "Native loadModel returned: $loaded")
 
             if (!loaded) {
                 llamaInference = null
@@ -623,6 +834,7 @@ class GGUFModelManager @Inject constructor(
             }
 
                 currentModel = GGUFModel(modelType, llamaInference!!)
+                _currentModelFlow.value = currentModel
                 Log.d(TAG, "Successfully loaded GGUF model ${modelType.displayName}")
                 Result.success(Unit)
             } catch (e: Exception) {
@@ -639,6 +851,7 @@ class GGUFModelManager @Inject constructor(
         llamaInference?.release()
         llamaInference = null
         currentModel = null
+        _currentModelFlow.value = null
         Log.d(TAG, "Unloaded current model")
     }
 
@@ -654,6 +867,7 @@ class GGUFModelManager @Inject constructor(
 
             if (currentModel?.type == modelType) {
                 currentModel = null
+                _currentModelFlow.value = null
             }
 
             Result.success(Unit)
@@ -705,87 +919,119 @@ class GGUFModelManager @Inject constructor(
      */
     fun generateStream(request: AIRequest): Flow<Result<String>> = flow {
         if (currentModel == null || llamaInference == null) {
-            emit(Result.failure(Exception("No model loaded")))
+            val errorMsg = "No model loaded. Current model: ${currentModel?.displayName ?: "null"}"
+            Log.e(TAG, errorMsg)
+            emit(Result.failure(Exception(errorMsg)))
             return@flow
         }
 
         coroutineScope {
             try {
                 val prompt = buildPrompt(request)
-                Log.d(TAG, "Started GGUF streaming inference with llama.cpp")
+                Log.d(TAG, "=== Starting GGUF Streaming Inference ===")
+                Log.d(TAG, "Model: ${currentModel?.displayName}")
+                Log.d(TAG, "Prompt length: ${prompt.length} characters")
+                Log.d(TAG, "Prompt preview: ${prompt.take(200)}...")
 
                 // Create a channel to receive tokens from the callback
                 val tokenChannel = Channel<String>(Channel.UNLIMITED)
+                var tokenCount = 0
 
                 // Launch streaming in IO context
                 val job = launch(Dispatchers.IO) {
                     try {
+                        Log.d(TAG, "Calling native generateStream...")
+
+                        // Adaptive token count based on prompt complexity
+                        val estimatedTokens = when {
+                            request.prompt.length < 20 -> 128  // Short queries like "hi"
+                            request.prompt.length < 100 -> 256 // Medium queries
+                            else -> 512                        // Complex queries
+                        }
+
                         // Use streaming API with callback for each token
+                        // Lower temperature (0.3) for more focused, less random responses
                         llamaInference!!.generateStream(
                             prompt = prompt,
-                            nPredict = 512,
-                            temperature = 0.7f,
+                            nPredict = estimatedTokens,
+                            temperature = 0.3f,  // Lower = more focused, less random
                             topK = 40,
-                            topP = 0.9f,
-                            repeatPenalty = 1.1f
+                            topP = 0.85f,        // Slightly lower for more coherent text
+                            repeatPenalty = 1.15f // Higher to prevent repetition
                         ) { token ->
+                            tokenCount++
+                            if (tokenCount == 1) {
+                                Log.d(TAG, "First token received!")
+                            }
+                            if (tokenCount % 10 == 0) {
+                                Log.d(TAG, "Generated $tokenCount tokens...")
+                            }
                             // Send token to channel (non-suspending)
                             tokenChannel.trySend(token)
                         }
                         // Close channel when generation completes
                         tokenChannel.close()
-                        Log.d(TAG, "GGUF streaming inference completed successfully")
+                        Log.d(TAG, "=== GGUF streaming completed. Total tokens: $tokenCount ===")
                     } catch (e: Exception) {
-                        Log.e(TAG, "GGUF streaming inference failed", e)
+                        Log.e(TAG, "GGUF streaming inference failed after $tokenCount tokens", e)
                         tokenChannel.close(e)
                     }
                 }
 
                 // Emit tokens as they arrive
+                var emittedCount = 0
                 for (token in tokenChannel) {
+                    emittedCount++
                     emit(Result.success(token))
                 }
+
+                Log.d(TAG, "Emitted $emittedCount tokens to UI")
 
                 // Wait for job completion
                 job.join()
             } catch (e: Exception) {
-                Log.e(TAG, "GGUF streaming failed", e)
+                Log.e(TAG, "GGUF streaming failed with exception", e)
                 emit(Result.failure<String>(e))
             }
         }
     }.flowOn(Dispatchers.IO)
 
     /**
-     * Build prompt for GGUF model
+     * Build prompt for GGUF model using ChatML format
+     * TinyLlama and most modern models expect this format
      */
     private fun buildPrompt(request: AIRequest): String {
         val builder = StringBuilder()
 
-        // System prompt
+        // System prompt in ChatML format
         request.systemPrompt?.let {
-            builder.append("System: $it\n\n")
+            builder.append("<|system|>\n$it</s>\n")
         }
 
-        // Context
+        // Context (if any)
         if (request.retrievedContext.isNotEmpty()) {
-            builder.append("Context:\n")
+            builder.append("<|system|>\nRelevant context:\n")
             request.retrievedContext.forEach { context ->
                 builder.append("- ${context.content}\n")
             }
-            builder.append("\n")
+            builder.append("</s>\n")
         }
 
-        // Conversation history
+        // Conversation history in ChatML format
         if (request.conversationHistory.isNotEmpty()) {
             request.conversationHistory.takeLast(5).forEach { message ->
-                builder.append("${message.role}: ${message.content}\n")
+                when (message.role.toString().lowercase()) {
+                    "user" -> builder.append("<|user|>\n${message.content}</s>\n")
+                    "assistant" -> builder.append("<|assistant|>\n${message.content}</s>\n")
+                }
             }
-            builder.append("\n")
         }
 
-        // Current prompt
-        builder.append("User: ${request.prompt}\n")
-        builder.append("Assistant:")
+        // Current user message
+        builder.append("<|user|>\n${request.prompt}</s>\n")
+
+        // Start assistant response
+        builder.append("<|assistant|>\n")
 
         return builder.toString()
     }

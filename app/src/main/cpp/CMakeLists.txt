@@ -9,6 +9,21 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Add llama.cpp as a subdirectory
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/CMakeLists.txt")
     message(STATUS "llama.cpp found! Building with full GGUF support")
+
+    # ===== THREADING CONFIGURATION =====
+    # CRITICAL: Disable OpenMP - it crashes on Android with multiple threads
+    # See OPENMP_CRASH_FIX.md for details
+    # When OpenMP is disabled, llama.cpp will automatically use pthreads/C++11 threads
+    set(GGML_OPENMP OFF CACHE BOOL "Disable OpenMP (crashes on Android)" FORCE)
+    message(STATUS "OpenMP: DISABLED (using pthreads instead for Android compatibility)")
+
+    # Optional: Explicitly enable pthread if needed (usually automatic)
+    set(CMAKE_THREAD_LIBS_INIT "-lpthread")
+    set(CMAKE_HAVE_THREADS_LIBRARY 1)
+    set(CMAKE_USE_WIN32_THREADS_INIT 0)
+    set(CMAKE_USE_PTHREADS_INIT 1)
+    set(THREADS_PREFER_PTHREAD_FLAG ON)
+
     add_subdirectory(llama.cpp)
     set(LLAMA_CPP_AVAILABLE TRUE)
     add_definitions(-DLLAMA_CPP_AVAILABLE)
