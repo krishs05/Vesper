@@ -3,6 +3,7 @@ package com.assistant.data.ai
 import android.content.Context
 import android.util.Log
 import com.assistant.data.preferences.ModelPreferences
+import com.assistant.data.util.DevicePerformanceManager
 import com.assistant.domain.model.AIRequest
 import com.assistant.domain.model.AIResponse
 import com.assistant.domain.model.FinishReason
@@ -42,7 +43,8 @@ import javax.inject.Singleton
 @Singleton
 class GGUFModelManager @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val modelPreferences: ModelPreferences
+    private val modelPreferences: ModelPreferences,
+    private val devicePerformanceManager: DevicePerformanceManager
 ) {
     companion object {
         private const val TAG = "GGUFModelManager"
@@ -505,6 +507,25 @@ class GGUFModelManager @Inject constructor(
     }
 
     /**
+     * Get recommended quantization for current device
+     *
+     * Returns the optimal quantization level based on device RAM and performance tier:
+     * - Flagship devices (8GB+): Q5_K_M (high quality)
+     * - Mid-range devices (6-8GB): Q4_K_M (balanced)
+     * - Entry-level devices (<6GB): Q4_0 (efficient)
+     */
+    fun getRecommendedQuantization(): String {
+        return devicePerformanceManager.getRecommendedQuantization()
+    }
+
+    /**
+     * Get device performance summary for display in UI
+     */
+    fun getDevicePerformanceSummary(): String {
+        return devicePerformanceManager.getDeviceInfoSummary()
+    }
+
+    /**
      * Get download progress for a model
      */
     fun getDownloadProgress(modelType: ModelType): DownloadProgress {
@@ -802,27 +823,40 @@ class GGUFModelManager @Inject constructor(
                 1
             }
 
-            // Get user preferences
+            // Get optimal configuration based on device capabilities
+            val optimalConfig = devicePerformanceManager.getOptimalModelConfig()
+
+            // Get user preferences (if set, override optimal config)
             val preferredThreadCount = modelPreferences.threadCount.first()
             val contextLength = modelPreferences.contextLength.first()
 
-            // Use user's preferred thread count, bounded by available CPU cores
-            // NOTE: OpenMP has been DISABLED in CMakeLists.txt (see app/src/main/cpp/CMakeLists.txt)
-            // Now using pthreads/C++11 threads which work correctly on Android without crashing
-            val threadCount = preferredThreadCount.coerceIn(1, cpuCores)
+            // Use device-adaptive configuration
+            // User preferences take priority if set, otherwise use optimal config
+            val threadCount = if (preferredThreadCount > 0) {
+                preferredThreadCount.coerceIn(1, cpuCores)
+            } else {
+                optimalConfig.nThreads.coerceIn(1, cpuCores)
+            }
 
-            Log.d(TAG, "Model configuration:")
-            Log.d(TAG, "  - Context length: $contextLength")
-            Log.d(TAG, "  - Preferred threads: $preferredThreadCount")
-            Log.d(TAG, "  - Using threads: $threadCount (pthreads backend - safe for multi-threading)")
+            val finalContextLength = if (contextLength > 0) contextLength else optimalConfig.nCtx
+            val gpuLayers = optimalConfig.nGpuLayers
 
-            // Load the model
+            Log.d(TAG, "=== Device Performance Configuration ===")
+            Log.d(TAG, devicePerformanceManager.getDeviceInfoSummary())
+            Log.d(TAG, "=== Model Configuration ===")
+            Log.d(TAG, "  - Context length: $finalContextLength")
+            Log.d(TAG, "  - CPU Threads: $threadCount")
+            Log.d(TAG, "  - GPU Layers: $gpuLayers ${if (gpuLayers > 0) "(Vulkan enabled)" else "(CPU only)"}")
+            Log.d(TAG, "  - Batch Size: ${optimalConfig.nBatch}")
+            Log.d(TAG, "  - Threading: pthreads (safe for multi-threading)")
+
+            // Load the model with optimal configuration
             Log.d(TAG, "Calling native loadModel...")
             val loaded = llamaInference!!.loadModel(
                 modelPath = modelFile.absolutePath,
-                nCtx = contextLength,
+                nCtx = finalContextLength,
                 nThreads = threadCount,
-                nGpuLayers = 0 // CPU only for compatibility, set > 0 for GPU
+                nGpuLayers = gpuLayers
             )
             Log.d(TAG, "Native loadModel returned: $loaded")
 
