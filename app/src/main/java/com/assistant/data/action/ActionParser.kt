@@ -78,15 +78,17 @@ class ActionParser @Inject constructor() {
     }
 
     private fun extractNoteAction(text: String): AssistantAction.CreateNote? {
-        val notePattern = Regex("note.*?:\\s*([^.]+)")
+        val notePattern = Regex("(?:note|write down|take a note)(?:\\s+to|\\s+for|:)?\\s+([^.]+)")
         val match = notePattern.find(text.lowercase())
 
         return match?.let {
             val content = it.groupValues[1].trim()
-            AssistantAction.CreateNote(
-                title = "Quick Note",
-                content = content
-            )
+            if (content.isNotBlank()) {
+                AssistantAction.CreateNote(
+                    title = "Quick Note",
+                    content = content
+                )
+            } else null
         }
     }
 

@@ -72,6 +72,17 @@ val DarkOutlineVariant = Color(0xFF334155)
 
 // Message Bubble Colors
 val UserMessageBubble = BrandPrimary
-val AssistantMessageBubbleLight = Color(0xFFF1F5F9)
-val AssistantMessageBubbleDark = Color(0xFF334155)
+val AssistantMessageBubbleLight = Color(0xFFF8FAFC)
+val AssistantMessageBubbleDark = Color(0xFF1E293B)
 
+// Premium UI Colors & Gradients
+val ActiveDotGreen = Color(0xFF10B981)
+val GlassBorderLight = Color(0x206366F1)
+val GlassBorderDark = Color(0x30818CF8)
+val SurfaceGlassLight = Color(0xF2FFFFFF)
+val SurfaceGlassDark = Color(0xF20F172A)
+
+// Gradient Presets
+val VesperGradientList = listOf(BrandPrimary, BrandSecondary)
+val UserBubbleGradientList = listOf(Color(0xFF6366F1), Color(0xFF7C3AED))
+val ActionBadgeGradientList = listOf(Color(0xFF0F766E), Color(0xFF14B8A6))

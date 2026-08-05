@@ -47,9 +47,10 @@ class SettingsViewModel @Inject constructor(
 
     private val part2Flow = combine(
         settingsDataStore.getEnableNotes(),
-        settingsDataStore.getConversationHistorySize()
-    ) { notes, history ->
-        Part2(notes, history)
+        settingsDataStore.getConversationHistorySize(),
+        settingsDataStore.getSelectedVoiceName()
+    ) { notes, history, voice ->
+        Part2(notes, history, voice)
     }
 
     val state: StateFlow<SettingsState> = combine(part1Flow, part2Flow) { p1, p2 ->
@@ -61,7 +62,8 @@ class SettingsViewModel @Inject constructor(
             enableCalendar = p1.enableCalendar,
             enableContacts = p1.enableContacts,
             enableNotes = p2.enableNotes,
-            conversationHistorySize = p2.conversationHistorySize
+            conversationHistorySize = p2.conversationHistorySize,
+            selectedVoiceName = p2.selectedVoiceName
         )
     }.stateIn(
         scope = viewModelScope,
@@ -73,6 +75,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsDataStore.setSpeechRate(rate)
             speakTextUseCase.setSpeechRate(rate)
+        }
+    }
+
+    fun updateSelectedVoiceName(voiceName: String) {
+        viewModelScope.launch {
+            settingsDataStore.setSelectedVoiceName(voiceName)
         }
     }
 
@@ -180,7 +188,8 @@ data class SettingsState(
     val enableCalendar: Boolean = true,
     val enableContacts: Boolean = true,
     val enableNotes: Boolean = true,
-    val conversationHistorySize: Int = 10
+    val conversationHistorySize: Int = 10,
+    val selectedVoiceName: String? = null
 )
 
 private data class Part1(
@@ -193,7 +202,8 @@ private data class Part1(
 
 private data class Part2(
     val enableNotes: Boolean,
-    val conversationHistorySize: Int
+    val conversationHistorySize: Int,
+    val selectedVoiceName: String?
 )
 
 sealed class ExportImportState {

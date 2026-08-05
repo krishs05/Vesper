@@ -3,6 +3,7 @@ package com.assistant.presentation.chat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,9 +19,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -33,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.assistant.domain.model.Message
 import com.assistant.domain.model.MessageRole
@@ -52,7 +56,9 @@ import java.util.Locale
 @Composable
 fun MessageItem(
     message: Message,
-    onSpeakClick: () -> Unit = {}
+    onSpeakClick: () -> Unit = {},
+    onCopyClick: () -> Unit = {},
+    onRetryClick: () -> Unit = {}
 ) {
     val isUser = message.role == MessageRole.USER
     val isAssistant = message.role == MessageRole.ASSISTANT
@@ -96,23 +102,46 @@ fun MessageItem(
         // Message bubble
         Surface(
             color = when {
-                isUser -> UserMessageBubble
+                isUser -> Color.Transparent
                 isAssistant -> if (MaterialTheme.colorScheme.surface.luminance() > 0.5)
                     AssistantMessageBubbleLight
                 else
                     AssistantMessageBubbleDark
-
                 else -> MaterialTheme.colorScheme.surfaceVariant
             },
             shape = RoundedCornerShape(
-                topStart = if (isUser) 20.dp else 4.dp,
-                topEnd = if (isUser) 4.dp else 20.dp,
+                topStart = if (isUser) 20.dp else 6.dp,
+                topEnd = if (isUser) 6.dp else 20.dp,
                 bottomStart = 20.dp,
                 bottomEnd = 20.dp
             ),
-            tonalElevation = if (isUser) 2.dp else 0.dp,
-            shadowElevation = if (isUser) 4.dp else 0.dp,
-            modifier = Modifier.widthIn(max = 280.dp)
+            border = if (!isUser) {
+                BorderStroke(
+                    width = 1.dp,
+                    color = if (MaterialTheme.colorScheme.surface.luminance() > 0.5)
+                        Color(0x1F000000)
+                    else
+                        Color(0x28FFFFFF)
+                )
+            } else null,
+            shadowElevation = if (isUser) 6.dp else 2.dp,
+            modifier = Modifier
+                .widthIn(max = 290.dp)
+                .then(
+                    if (isUser) {
+                        Modifier.background(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color(0xFF6366F1), Color(0xFF7C3AED))
+                            ),
+                            shape = RoundedCornerShape(
+                                topStart = 20.dp,
+                                topEnd = 6.dp,
+                                bottomStart = 20.dp,
+                                bottomEnd = 20.dp
+                            )
+                        )
+                    } else Modifier
+                )
         ) {
             Column(
                 modifier = Modifier.padding(12.dp)
@@ -136,17 +165,43 @@ fun MessageItem(
                         }
                     )
 
-                    if (isAssistant) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconButton(
-                            onClick = onSpeakClick,
+                            onClick = onCopyClick,
                             modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
-                                Icons.Default.VolumeUp,
-                                contentDescription = "Speak",
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                                Icons.Default.ContentCopy,
+                                contentDescription = "Copy text",
+                                modifier = Modifier.size(14.dp),
+                                tint = if (isUser) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
+                        }
+
+                        if (isAssistant) {
+                            IconButton(
+                                onClick = onRetryClick,
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Refresh,
+                                    contentDescription = "Retry",
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = onSpeakClick,
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = "Speak",
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
@@ -154,13 +209,10 @@ fun MessageItem(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 // Message content
-                Text(
-                    text = message.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = when {
-                        isUser -> Color.White
-                        else -> MaterialTheme.colorScheme.onSurface
-                    }
+                FormattedMessageContent(
+                    content = message.content,
+                    isUser = isUser,
+                    onCopyCode = { onCopyClick() }
                 )
 
                 // Streaming indicator
@@ -248,5 +300,123 @@ private fun formatTimestamp(timestamp: Long): String {
         diff < 86400_000 -> SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
         else -> SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault()).format(Date(timestamp))
     }
+}
+
+private sealed class TextPart {
+    data class NormalText(val text: String) : TextPart()
+    data class CodeBlock(val language: String, val code: String) : TextPart()
+}
+
+@Composable
+fun FormattedMessageContent(
+    content: String,
+    isUser: Boolean,
+    onCopyCode: () -> Unit = {}
+) {
+    if (!content.contains("```")) {
+        Text(
+            text = content,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface
+        )
+        return
+    }
+
+    val parts = androidx.compose.runtime.remember(content) { parseMarkdownCodeBlocks(content) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        parts.forEach { part ->
+            when (part) {
+                is TextPart.NormalText -> {
+                    if (part.text.isNotBlank()) {
+                        Text(
+                            text = part.text.trim(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                is TextPart.CodeBlock -> {
+                    CodeBlockCard(
+                        language = part.language,
+                        code = part.code,
+                        onCopyCode = onCopyCode
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodeBlockCard(
+    language: String,
+    code: String,
+    onCopyCode: () -> Unit
+) {
+    Surface(
+        color = Color(0xFF1E1E2E),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, Color(0xFF313244)),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF181825))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = language.ifBlank { "CODE" }.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFCDD6F4),
+                    fontFamily = FontFamily.Monospace
+                )
+                IconButton(
+                    onClick = onCopyCode,
+                    modifier = Modifier.size(22.dp)
+                ) {
+                    Icon(
+                        Icons.Default.ContentCopy,
+                        contentDescription = "Copy code",
+                        tint = Color(0xFFA6ADC8),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+            Text(
+                text = code.trim(),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFA6E3A1),
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(12.dp)
+            )
+        }
+    }
+}
+
+private fun parseMarkdownCodeBlocks(content: String): List<TextPart> {
+    val parts = mutableListOf<TextPart>()
+    val codeRegex = Regex("```(\\w*)\\n?([\\s\\S]*?)```")
+    var lastIndex = 0
+
+    for (match in codeRegex.findAll(content)) {
+        if (match.range.first > lastIndex) {
+            val textBefore = content.substring(lastIndex, match.range.first)
+            parts.add(TextPart.NormalText(textBefore))
+        }
+        val lang = match.groupValues[1].trim()
+        val code = match.groupValues[2]
+        parts.add(TextPart.CodeBlock(lang, code))
+        lastIndex = match.range.last + 1
+    }
+
+    if (lastIndex < content.length) {
+        parts.add(TextPart.NormalText(content.substring(lastIndex)))
+    }
+
+    return parts
 }
 

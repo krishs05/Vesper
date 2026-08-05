@@ -16,8 +16,8 @@ android {
         applicationId = "com.assistant"
         minSdk = 33
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.065 (alpha)"
+        versionCode = 8
+        versionName = "0.1 (alpha)"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

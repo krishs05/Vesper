@@ -34,10 +34,51 @@ class SettingsDataStore @Inject constructor(
         val ENABLE_NOTES = booleanPreferencesKey("enable_notes")
         val CONVERSATION_HISTORY_SIZE = intPreferencesKey("conversation_history_size")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val SELECTED_VOICE_NAME = androidx.datastore.preferences.core.stringPreferencesKey("selected_voice_name")
+        val SELECTED_CLOUD_PROVIDER_ID = androidx.datastore.preferences.core.stringPreferencesKey("selected_cloud_provider_id")
+        val SELECTED_CLOUD_MODEL_ID = androidx.datastore.preferences.core.stringPreferencesKey("selected_cloud_model_id")
     }
 
     suspend fun setSpeechRate(rate: Float) = withContext(dispatcher) {
         context.dataStore.edit { it[Keys.SPEECH_RATE] = rate }
+    }
+
+    suspend fun setSelectedCloudModel(providerId: String?, modelId: String?) = withContext(dispatcher) {
+        context.dataStore.edit { prefs ->
+            if (providerId == null || modelId == null) {
+                prefs.remove(Keys.SELECTED_CLOUD_PROVIDER_ID)
+                prefs.remove(Keys.SELECTED_CLOUD_MODEL_ID)
+            } else {
+                prefs[Keys.SELECTED_CLOUD_PROVIDER_ID] = providerId
+                prefs[Keys.SELECTED_CLOUD_MODEL_ID] = modelId
+            }
+        }
+    }
+
+    fun getSelectedCloudProviderId(): Flow<String?> {
+        return context.dataStore.data.map { it[Keys.SELECTED_CLOUD_PROVIDER_ID] }
+    }
+
+    fun getSelectedCloudModelId(): Flow<String?> {
+        return context.dataStore.data.map { it[Keys.SELECTED_CLOUD_MODEL_ID] }
+    }
+
+    suspend fun setCustomBaseUrl(providerId: String, url: String) = withContext(dispatcher) {
+        val key = androidx.datastore.preferences.core.stringPreferencesKey("custom_base_url_$providerId")
+        context.dataStore.edit { it[key] = url }
+    }
+
+    fun getCustomBaseUrl(providerId: String): Flow<String?> {
+        val key = androidx.datastore.preferences.core.stringPreferencesKey("custom_base_url_$providerId")
+        return context.dataStore.data.map { it[key] }
+    }
+
+    suspend fun setSelectedVoiceName(voiceName: String) = withContext(dispatcher) {
+        context.dataStore.edit { it[Keys.SELECTED_VOICE_NAME] = voiceName }
+    }
+
+    fun getSelectedVoiceName(): Flow<String?> {
+        return context.dataStore.data.map { it[Keys.SELECTED_VOICE_NAME] }
     }
 
     suspend fun setTemperature(temperature: Float) = withContext(dispatcher) {

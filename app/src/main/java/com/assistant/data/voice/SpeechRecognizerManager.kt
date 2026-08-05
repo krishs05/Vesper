@@ -127,6 +127,7 @@ class SpeechRecognizerManager @Inject constructor(
 
         awaitClose {
             stopListening()
+            destroy()
         }
     }
 

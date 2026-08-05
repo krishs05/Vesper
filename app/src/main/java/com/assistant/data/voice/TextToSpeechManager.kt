@@ -119,10 +119,24 @@ class TextToSpeechManager @Inject constructor(
     }
 
     /**
-     * Get available languages
+     * Get available voices for current language
      */
-    fun getAvailableLanguages(): Set<Locale> {
-        return tts?.availableLanguages ?: emptySet()
+    fun getAvailableVoiceNames(): List<String> {
+        return tts?.voices
+            ?.filter { !it.isNetworkConnectionRequired }
+            ?.map { it.name }
+            ?.distinct()
+            ?: emptyList()
+    }
+
+    /**
+     * Set active TTS voice by voice name
+     */
+    fun setVoice(voiceName: String): Boolean {
+        val targetVoice = tts?.voices?.find { it.name == voiceName } ?: return false
+        tts?.voice = targetVoice
+        Log.d(TAG, "Voice set to: $voiceName")
+        return true
     }
 
     /**

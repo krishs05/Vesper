@@ -10,6 +10,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/CMakeLists.txt")
     message(STATUS "llama.cpp found! Building with full GGUF support")
 
+    # ===== GPU ACCELERATION (Vulkan) =====
+    # Vulkan shader compilation requires host C++ compiler toolchain during cross-compilation.
+    # Set to OFF for native CPU multi-threaded inference (pthreads + ARM NEON + dotprod + i8mm).
+    set(GGML_VULKAN OFF CACHE BOOL "ggml: use Vulkan" FORCE)
+
+
     # ===== THREADING CONFIGURATION =====
     # CRITICAL: Disable OpenMP - it crashes on Android with multiple threads
     # See OPENMP_CRASH_FIX.md for details
@@ -48,6 +54,9 @@ if(LLAMA_CPP_AVAILABLE)
         llama
         ggml
     )
+    if(VULKAN_LIB)
+        target_link_libraries(llama-jni ${VULKAN_LIB})
+    endif()
 
     target_include_directories(llama-jni PRIVATE
         llama.cpp/include
@@ -71,6 +80,7 @@ target_compile_options(llama-jni PRIVATE
 # ARM-specific optimizations
 if(ANDROID_ABI STREQUAL "arm64-v8a")
     target_compile_options(llama-jni PRIVATE
-        -march=armv8.2-a+fp16
+        -march=armv8.2-a+fp16+dotprod+i8mm
     )
 endif()
+

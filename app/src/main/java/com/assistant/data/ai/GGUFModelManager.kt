@@ -19,11 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import android.os.StatFs
@@ -351,6 +353,7 @@ class GGUFModelManager @Inject constructor(
             // Get user preferences
             val preferredThreadCount = modelPreferences.threadCount.first()
             val contextLength = modelPreferences.contextLength.first()
+            val gpuLayers = modelPreferences.gpuLayers.first()
 
             // Use user's preferred thread count, bounded by available CPU cores
             // NOTE: OpenMP has been DISABLED in CMakeLists.txt (see app/src/main/cpp/CMakeLists.txt)
@@ -361,6 +364,7 @@ class GGUFModelManager @Inject constructor(
             Log.d(TAG, "  - Context length: $contextLength")
             Log.d(TAG, "  - Preferred threads: $preferredThreadCount")
             Log.d(TAG, "  - Using threads: $threadCount (pthreads backend - safe for multi-threading)")
+            Log.d(TAG, "  - GPU layers: $gpuLayers")
 
             // Load the model
             Log.d(TAG, "Calling native loadModel...")
@@ -368,7 +372,7 @@ class GGUFModelManager @Inject constructor(
                 modelPath = modelFile.absolutePath,
                 nCtx = contextLength,
                 nThreads = threadCount,
-                nGpuLayers = 0
+                nGpuLayers = gpuLayers
             )
             Log.d(TAG, "Native loadModel returned: $loaded")
 
@@ -381,6 +385,7 @@ class GGUFModelManager @Inject constructor(
 
             currentModel = GGUFModel(null, llamaInference!!, customModel)
             _currentModelFlow.value = currentModel
+            modelPreferences.setLastLoadedModelFilename(customModel.fileName)
             Log.d(TAG, "Successfully loaded custom GGUF model ${customModel.displayName}")
             Result.success(Unit)
         } catch (e: Exception) {
@@ -472,6 +477,27 @@ class GGUFModelManager @Inject constructor(
             "TinyLlama 1.1B",
             "669MB",
             "https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf",
+            Quantization.Q4_K_M
+        ),
+        QWEN_2_5_1_5B(
+            "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+            "Qwen 2.5 1.5B Instruct",
+            "980MB",
+            "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+            Quantization.Q4_K_M
+        ),
+        LLAMA_3_2_1B(
+            "llama-3.2-1b-instruct-q4_k_m.gguf",
+            "Llama 3.2 1B Instruct",
+            "750MB",
+            "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            Quantization.Q4_K_M
+        ),
+        SMOLLM2_1_7B(
+            "smollm2-1.7b-instruct-q4_k_m.gguf",
+            "SmolLM2 1.7B Instruct",
+            "1.0GB",
+            "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf",
             Quantization.Q4_K_M
         ),
         PHI_2(
@@ -717,8 +743,18 @@ class GGUFModelManager @Inject constructor(
                 }
             }
 
-            // Rename temp file to final file
-            if (tempFile.renameTo(modelFile)) {
+            // Rename temp file to final file (with copy fallback for Android storage mounts)
+            val renamed = tempFile.renameTo(modelFile) || run {
+                try {
+                    tempFile.copyTo(modelFile, overwrite = true)
+                    tempFile.delete()
+                    true
+                } catch (e: Exception) {
+                    false
+                }
+            }
+
+            if (renamed) {
                 Log.d(TAG, "Downloaded ${modelType.displayName}")
                 downloadStates[modelType.fileName] = DownloadProgress(
                     bytesDownloaded = contentLength,
@@ -727,7 +763,7 @@ class GGUFModelManager @Inject constructor(
                 )
                 emit(Result.success(1.0f))
             } else {
-                throw IOException("Failed to rename temp file")
+                throw IOException("Failed to rename or copy temp file for ${modelType.displayName}")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to download model", e)
@@ -805,6 +841,7 @@ class GGUFModelManager @Inject constructor(
             // Get user preferences
             val preferredThreadCount = modelPreferences.threadCount.first()
             val contextLength = modelPreferences.contextLength.first()
+            val gpuLayers = modelPreferences.gpuLayers.first()
 
             // Use user's preferred thread count, bounded by available CPU cores
             // NOTE: OpenMP has been DISABLED in CMakeLists.txt (see app/src/main/cpp/CMakeLists.txt)
@@ -815,6 +852,7 @@ class GGUFModelManager @Inject constructor(
             Log.d(TAG, "  - Context length: $contextLength")
             Log.d(TAG, "  - Preferred threads: $preferredThreadCount")
             Log.d(TAG, "  - Using threads: $threadCount (pthreads backend - safe for multi-threading)")
+            Log.d(TAG, "  - GPU layers: $gpuLayers")
 
             // Load the model
             Log.d(TAG, "Calling native loadModel...")
@@ -822,7 +860,7 @@ class GGUFModelManager @Inject constructor(
                 modelPath = modelFile.absolutePath,
                 nCtx = contextLength,
                 nThreads = threadCount,
-                nGpuLayers = 0 // CPU only for compatibility, set > 0 for GPU
+                nGpuLayers = gpuLayers
             )
             Log.d(TAG, "Native loadModel returned: $loaded")
 
@@ -835,6 +873,7 @@ class GGUFModelManager @Inject constructor(
 
                 currentModel = GGUFModel(modelType, llamaInference!!)
                 _currentModelFlow.value = currentModel
+                modelPreferences.setLastLoadedModelFilename(modelType.fileName)
                 Log.d(TAG, "Successfully loaded GGUF model ${modelType.displayName}")
                 Result.success(Unit)
             } catch (e: Exception) {
@@ -847,11 +886,12 @@ class GGUFModelManager @Inject constructor(
     /**
      * Unload current model
      */
-    fun unloadModel() {
+    suspend fun unloadModel() {
         llamaInference?.release()
         llamaInference = null
         currentModel = null
         _currentModelFlow.value = null
+        modelPreferences.setLastLoadedModelFilename(null)
         Log.d(TAG, "Unloaded current model")
     }
 
@@ -994,6 +1034,11 @@ class GGUFModelManager @Inject constructor(
                 emit(Result.failure<String>(e))
             }
         }
+    }.onCompletion { cause ->
+        if (cause != null) {
+            Log.d(TAG, "Stream cancelled or errored, stopping native C++ generation: ${cause.message}")
+            llamaInference?.stopGeneration()
+        }
     }.flowOn(Dispatchers.IO)
 
     /**
@@ -1034,6 +1079,28 @@ class GGUFModelManager @Inject constructor(
         builder.append("<|assistant|>\n")
 
         return builder.toString()
+    }
+
+    /**
+     * Automatically reload the last active model on app startup
+     */
+    suspend fun autoLoadLastModel(): Boolean = withContext(Dispatchers.IO) {
+        if (currentModel != null) return@withContext true
+        val filename = modelPreferences.lastLoadedModelFilename.first() ?: return@withContext false
+
+        val matchingType = ModelType.values().find { it.fileName == filename }
+        if (matchingType != null && isModelDownloaded(matchingType)) {
+            Log.d(TAG, "Auto-reloading last active model: ${matchingType.displayName}")
+            return@withContext loadModel(matchingType).isSuccess
+        }
+
+        val customModel = getCustomModels().find { it.fileName == filename }
+        if (customModel != null && isCustomModelDownloaded(customModel)) {
+            Log.d(TAG, "Auto-reloading last active custom model: ${customModel.displayName}")
+            return@withContext loadCustomModel(customModel).isSuccess
+        }
+
+        false
     }
 
     /**

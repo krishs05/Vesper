@@ -1,8 +1,11 @@
 package com.assistant.presentation.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +29,7 @@ fun ModelManagementScreen(
     val state by viewModel.state.collectAsState()
     val threadCount by viewModel.threadCount.collectAsState()
     val contextLength by viewModel.contextLength.collectAsState()
+    val gpuLayers by viewModel.gpuLayers.collectAsState()
     val coroutineScope = rememberCoroutineScope()
 
     var showAddModelDialog by remember { mutableStateOf(false) }
@@ -46,7 +50,7 @@ fun ModelManagementScreen(
                 title = { Text("Model Management") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
             )
@@ -122,12 +126,14 @@ fun ModelManagementScreen(
             }
 
             GGUFModelManager.ModelType.values().forEach { modelType ->
+                val isActive = state.currentModel?.type == modelType
                 item {
                     ModelItem(
                         modelType = modelType,
                         isDownloaded = state.downloadedModels.contains(modelType),
                         isDownloading = state.downloadingModels.contains(modelType),
                         downloadProgress = state.downloadProgress[modelType] ?: 0f,
+                        isActive = isActive,
                         onDownload = {
                             coroutineScope.launch {
                                 viewModel.downloadModel(modelType)
@@ -253,6 +259,36 @@ fun ModelManagementScreen(
                 }
             }
 
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = MaterialTheme.shapes.medium
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Text(
+                            text = "GPU Offload Layers: $gpuLayers ${if (gpuLayers == 0) "(CPU Only)" else ""}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Slider(
+                            value = gpuLayers.toFloat(),
+                            onValueChange = { viewModel.setGpuLayers(it.toInt()) },
+                            valueRange = 0f..40f,
+                            steps = 39,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "Offloads model layers to Vulkan GPU for 2-5x faster inference",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             // Model info
             item {
                 SettingsSectionHeader("About GGUF Models")
@@ -291,13 +327,18 @@ fun ModelItem(
     isDownloaded: Boolean,
     isDownloading: Boolean,
     downloadProgress: Float,
+    isActive: Boolean = false,
     onDownload: () -> Unit,
     onLoad: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val isRecommended = modelType == GGUFModelManager.ModelType.QWEN_2_5_1_5B || modelType == GGUFModelManager.ModelType.LLAMA_3_2_1B
+
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.medium
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+        tonalElevation = 2.dp
     ) {
         Column(
             modifier = Modifier
@@ -310,10 +351,40 @@ fun ModelItem(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = modelType.displayName,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = modelType.displayName,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        if (isActive) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "ACTIVE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else if (isRecommended) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "★ Recommended",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = "${modelType.size} • ${modelType.quantization.displayName}",
                         style = MaterialTheme.typography.bodySmall,

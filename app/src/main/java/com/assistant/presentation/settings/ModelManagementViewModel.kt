@@ -30,6 +30,12 @@ class ModelManagementViewModel @Inject constructor(
         ModelPreferences.DEFAULT_CONTEXT_LENGTH
     )
 
+    val gpuLayers: StateFlow<Int> = modelPreferences.gpuLayers.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        ModelPreferences.DEFAULT_GPU_LAYERS
+    )
+
     init {
         updateState()
     }
@@ -101,8 +107,10 @@ class ModelManagementViewModel @Inject constructor(
     }
 
     fun unloadModel() {
-        ggufModelManager.unloadModel()
-        updateState()
+        viewModelScope.launch {
+            ggufModelManager.unloadModel()
+            updateState()
+        }
     }
 
     fun deleteModel(modelType: GGUFModelManager.ModelType) {
@@ -131,6 +139,12 @@ class ModelManagementViewModel @Inject constructor(
     fun setContextLength(length: Int) {
         viewModelScope.launch {
             modelPreferences.setContextLength(length)
+        }
+    }
+
+    fun setGpuLayers(count: Int) {
+        viewModelScope.launch {
+            modelPreferences.setGpuLayers(count)
         }
     }
 

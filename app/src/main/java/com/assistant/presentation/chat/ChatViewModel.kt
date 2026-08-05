@@ -17,6 +17,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -30,7 +31,10 @@ class ChatViewModel @Inject constructor(
     private val transcribeAudioUseCase: TranscribeAudioUseCase,
     private val speakTextUseCase: SpeakTextUseCase,
     private val conversationRepository: ConversationRepository,
-    private val ggufModelManager: GGUFModelManager
+    private val ggufModelManager: GGUFModelManager,
+    private val modelPreferences: com.assistant.data.preferences.ModelPreferences,
+    private val settingsDataStore: com.assistant.data.local.SettingsDataStore,
+    private val imageGenerationClient: com.assistant.data.ai.ImageGenerationClient
 ) : ViewModel() {
 
     companion object {
@@ -46,15 +50,45 @@ class ChatViewModel @Inject constructor(
     init {
         loadMessages()
         observeModelChanges()
+        observePersonaChanges()
+        autoLoadModel()
+    }
+
+    private fun autoLoadModel() {
+        viewModelScope.launch {
+            ggufModelManager.autoLoadLastModel()
+        }
     }
 
     private fun observeModelChanges() {
         viewModelScope.launch {
-            ggufModelManager.currentModelFlow.collect { model ->
-                _state.value = _state.value.copy(
-                    currentModelName = model?.displayName
+            kotlinx.coroutines.flow.combine(
+                ggufModelManager.currentModelFlow,
+                modelPreferences.activePersonaId,
+                settingsDataStore.getSelectedCloudModelId()
+            ) { localModel, personaId, cloudModelId ->
+                val modelName = when {
+                    localModel != null -> "${localModel.displayName} (Local)"
+                    !cloudModelId.isNullOrBlank() -> {
+                        val preset = com.assistant.domain.model.RemoteModelInfo.PRESETS.find { it.modelId == cloudModelId }
+                        "${preset?.displayName ?: cloudModelId} (Cloud)"
+                    }
+                    else -> null
+                }
+                _state.value.copy(
+                    currentModelName = modelName,
+                    activePersonaId = personaId
                 )
-                Log.d(TAG, "Model state updated: ${model?.displayName ?: "No model loaded"}")
+            }.collect { newState ->
+                _state.value = newState
+            }
+        }
+    }
+
+    private fun observePersonaChanges() {
+        viewModelScope.launch {
+            modelPreferences.activePersonaId.collect { personaId ->
+                _state.value = _state.value.copy(activePersonaId = personaId)
             }
         }
     }
@@ -68,12 +102,95 @@ class ChatViewModel @Inject constructor(
             is ChatIntent.CancelVoiceInput -> cancelVoiceInput()
             is ChatIntent.ClearError -> clearError()
             is ChatIntent.LoadMessages -> loadMessages()
+            is ChatIntent.NewChat -> startNewChat()
+            is ChatIntent.SwitchModel -> switchModel(intent.modelType)
+            is ChatIntent.SelectPersona -> selectPersona(intent.personaId)
+            is ChatIntent.SelectMode -> selectMode(intent.mode)
             is ChatIntent.ToggleSpeech -> toggleSpeech(intent.message)
+        }
+    }
+
+    private fun selectMode(mode: com.assistant.domain.model.AssistantMode) {
+        _state.value = _state.value.copy(activeMode = mode)
+        viewModelScope.launch {
+            _effects.send(ChatEffect.ShowToast("Mode: ${mode.displayName}"))
+        }
+    }
+
+    private fun startNewChat() {
+        viewModelScope.launch {
+            conversationRepository.clearAllMessages()
+            _state.value = _state.value.copy(messages = emptyList(), error = null)
+            _effects.send(ChatEffect.ShowToast("Started new chat"))
+        }
+    }
+
+    private fun switchModel(modelType: com.assistant.data.ai.GGUFModelManager.ModelType) {
+        viewModelScope.launch {
+            _effects.send(ChatEffect.ShowToast("Loading ${modelType.displayName}..."))
+            val result = ggufModelManager.loadModel(modelType)
+            result.fold(
+                onSuccess = {
+                    _effects.send(ChatEffect.ShowToast("Switched to ${modelType.displayName}"))
+                },
+                onFailure = { error ->
+                    _effects.send(ChatEffect.ShowToast("Failed to load model: ${error.message}"))
+                }
+            )
+        }
+    }
+
+    private fun selectPersona(personaId: String) {
+        viewModelScope.launch {
+            modelPreferences.setPersonaId(personaId)
+            _effects.send(ChatEffect.ShowToast("AI Persona updated"))
         }
     }
 
     private fun updateInputText(text: String) {
         _state.value = _state.value.copy(inputText = text)
+    }
+
+    private fun generateImage(prompt: String) {
+        viewModelScope.launch {
+            _effects.send(ChatEffect.ShowToast("Generating image with AI..."))
+
+            // Save user prompt message
+            val userMsg = com.assistant.domain.model.Message(
+                content = "🎨 Imagine: $prompt",
+                role = com.assistant.domain.model.MessageRole.USER
+            )
+            conversationRepository.saveMessage(userMsg)
+            loadMessages()
+
+            val providerId = settingsDataStore.getSelectedCloudProviderId().first()
+            val providerType = if (providerId != null) com.assistant.domain.model.ProviderType.fromId(providerId) else com.assistant.domain.model.ProviderType.OPENROUTER
+
+            val result = imageGenerationClient.generateImage(prompt, providerType)
+
+            result.fold(
+                onSuccess = { res ->
+                    val imgContent = when {
+                        res.imageUrl != null -> "![Generated Image](${res.imageUrl})\n\nPrompt: *$prompt*"
+                        res.base64Data != null -> "![Generated Image](data:image/png;base64,${res.base64Data})\n\nPrompt: *$prompt*"
+                        else -> "Image generated successfully."
+                    }
+                    val assistantMsg = com.assistant.domain.model.Message(
+                        content = imgContent,
+                        role = com.assistant.domain.model.MessageRole.ASSISTANT
+                    )
+                    conversationRepository.saveMessage(assistantMsg)
+                    loadMessages()
+                    _state.value = _state.value.copy(isLoading = false)
+                },
+                onFailure = { err ->
+                    _state.value = _state.value.copy(
+                        isLoading = false,
+                        error = err.message ?: "Failed to generate image"
+                    )
+                }
+            )
+        }
     }
 
     private fun sendMessage(message: String) {
@@ -85,6 +202,11 @@ class ChatViewModel @Inject constructor(
                 isLoading = true,
                 error = null
             )
+
+            if (_state.value.activeMode == com.assistant.domain.model.AssistantMode.IMAGINE) {
+                generateImage(message)
+                return@launch
+            }
 
             sendMessageUseCase(
                 userMessage = message,

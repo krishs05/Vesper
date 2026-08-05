@@ -15,7 +15,9 @@ data class ChatState(
     val streamingMessageId: String? = null,
     val partialTranscript: String? = null,
     val voiceAmplitude: Float = 0f,
-    val currentModelName: String? = null
+    val currentModelName: String? = null,
+    val activePersonaId: String = "default",
+    val activeMode: com.assistant.domain.model.AssistantMode = com.assistant.domain.model.AssistantMode.CHAT
 )
 
 /**
@@ -29,6 +31,10 @@ sealed class ChatIntent {
     data object CancelVoiceInput : ChatIntent()
     data object ClearError : ChatIntent()
     data object LoadMessages : ChatIntent()
+    data object NewChat : ChatIntent()
+    data class SwitchModel(val modelType: com.assistant.data.ai.GGUFModelManager.ModelType) : ChatIntent()
+    data class SelectPersona(val personaId: String) : ChatIntent()
+    data class SelectMode(val mode: com.assistant.domain.model.AssistantMode) : ChatIntent()
     data class ToggleSpeech(val message: Message) : ChatIntent()
 }
 

@@ -1,45 +1,39 @@
 package com.assistant.domain.usecase
 
+import com.assistant.data.preferences.ModelPreferences
 import com.assistant.domain.model.AIRequest
 import com.assistant.domain.model.Message
+import com.assistant.domain.model.Persona
 import com.assistant.domain.model.RetrievedContext
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
 /**
  * Use case for building prompts with context and history
  */
-class BuildPromptUseCase @Inject constructor() {
-
-    companion object {
-        private val DEFAULT_SYSTEM_PROMPT = """
-            You are Vesper, an intelligent personal assistant with access to the user's calendar, contacts, and notes.
-            You can help with:
-            - Setting reminders and calendar events
-            - Finding and contacting people
-            - Taking and retrieving notes
-            - Opening apps
-            - Answering questions using the provided context
-
-            When you want to perform an action, clearly state it in your response.
-            Be helpful, concise, and natural in your responses.
-            Use the retrieved context when relevant to provide accurate information.
-        """.trimIndent()
-    }
+class BuildPromptUseCase @Inject constructor(
+    private val modelPreferences: ModelPreferences
+) {
 
     /**
      * Build an AI request with full context
      */
-    operator fun invoke(
+    suspend operator fun invoke(
         userMessage: String,
         conversationHistory: List<Message> = emptyList(),
         retrievedContext: List<RetrievedContext> = emptyList(),
-        systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+        systemPrompt: String? = null,
         temperature: Float = 0.7f,
         maxTokens: Int = 512
     ): AIRequest {
+        val effectiveSystemPrompt = systemPrompt ?: run {
+            val personaId = modelPreferences.activePersonaId.first()
+            Persona.getById(personaId).systemPrompt
+        }
+
         return AIRequest(
             prompt = userMessage,
-            systemPrompt = systemPrompt,
+            systemPrompt = effectiveSystemPrompt,
             conversationHistory = conversationHistory.takeLast(10), // Keep last 10 messages
             retrievedContext = retrievedContext,
             temperature = temperature,
@@ -50,16 +44,22 @@ class BuildPromptUseCase @Inject constructor() {
     /**
      * Build a simplified prompt without history
      */
-    fun buildSimplePrompt(
+    suspend fun buildSimplePrompt(
         userMessage: String,
-        systemPrompt: String = DEFAULT_SYSTEM_PROMPT
+        systemPrompt: String? = null
     ): AIRequest {
+        val effectiveSystemPrompt = systemPrompt ?: run {
+            val personaId = modelPreferences.activePersonaId.first()
+            Persona.getById(personaId).systemPrompt
+        }
+
         return AIRequest(
             prompt = userMessage,
-            systemPrompt = systemPrompt,
+            systemPrompt = effectiveSystemPrompt,
             conversationHistory = emptyList(),
             retrievedContext = emptyList()
         )
     }
 }
+
 

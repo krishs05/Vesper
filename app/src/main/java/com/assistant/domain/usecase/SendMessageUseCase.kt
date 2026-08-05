@@ -23,15 +23,17 @@ import javax.inject.Inject
  * This use case:
  * 1. Retrieves relevant context via RAG
  * 2. Builds prompt with context + history
- * 3. Calls Gemini Nano
+ * 3. Calls Gemini Nano / local GGUF model
  * 4. Parses and executes actions
  * 5. Saves to database
  */
+import com.assistant.data.ai.RemoteAiRouter
+
 class SendMessageUseCase @Inject constructor(
     private val conversationRepository: ConversationRepository,
     private val retrieveContextUseCase: RetrieveContextUseCase,
     private val buildPromptUseCase: BuildPromptUseCase,
-    private val geminiNanoClient: GeminiNanoClient,
+    private val remoteAiRouter: RemoteAiRouter,
     private val actionParser: ActionParser,
     private val actionExecutor: ActionExecutor,
     private val settingsDataStore: SettingsDataStore
@@ -82,13 +84,12 @@ class SendMessageUseCase @Inject constructor(
                 temperature = temperature
             )
 
-            // 4. Call Gemini Nano for response (streaming)
+            // 4. Call AI client for response (streaming via RemoteAiRouter)
             var fullResponse = ""
             val responseId = java.util.UUID.randomUUID().toString()
-
             var streamFailed = false
 
-            geminiNanoClient.generateStream(aiRequest).collect { streamResult ->
+            remoteAiRouter.generateStream(aiRequest).collect { streamResult ->
                 streamResult.fold(
                     onSuccess = { chunk ->
                         fullResponse += chunk
@@ -131,7 +132,7 @@ class SendMessageUseCase @Inject constructor(
                 role = MessageRole.ASSISTANT,
                 metadata = MessageMetadata(
                     hasAction = actions.isNotEmpty(),
-                    actionExecuted = actionResults.all { it.success },
+                    actionExecuted = actions.isNotEmpty() && actionResults.all { it.success },
                     retrievedContext = retrievedContext.map { it.content }
                 )
             )
@@ -189,34 +190,34 @@ class SendMessageUseCase @Inject constructor(
                 temperature = temperature
             )
 
-            // Generate response
-            val response = geminiNanoClient.generate(aiRequest)
+            // Generate response via RemoteAiRouter
+            var fullText = ""
+            var lastError: Throwable? = null
+            remoteAiRouter.generateStream(aiRequest).collect { res ->
+                res.fold(
+                    onSuccess = { fullText += it },
+                    onFailure = { lastError = it }
+                )
+            }
 
-            response.fold(
-                onSuccess = { aiResponse ->
-                    // Parse and execute actions
-                    val actions = actionParser.parseActions(aiResponse.text)
-                    val actionResults = actions.map { actionExecutor.execute(it) }
+            if (fullText.isNotEmpty()) {
+                val actions = actionParser.parseActions(fullText)
+                val actionResults = actions.map { actionExecutor.execute(it) }
 
-                    // Save assistant message
-                    val assistantMsg = Message(
-                        content = aiResponse.text,
-                        role = MessageRole.ASSISTANT,
-                        metadata = MessageMetadata(
-                            hasAction = actions.isNotEmpty(),
-                            actionExecuted = actionResults.all { it.success },
-                            retrievedContext = retrievedContext.map { it.content },
-                            tokensUsed = aiResponse.tokensUsed
-                        )
+                val assistantMsg = Message(
+                    content = fullText,
+                    role = MessageRole.ASSISTANT,
+                    metadata = MessageMetadata(
+                        hasAction = actions.isNotEmpty(),
+                        actionExecuted = actions.isNotEmpty() && actionResults.all { it.success },
+                        retrievedContext = retrievedContext.map { it.content }
                     )
-                    conversationRepository.saveMessage(assistantMsg)
-
-                    Result.Success(assistantMsg)
-                },
-                onFailure = { error ->
-                    Result.Error(error, "Failed to generate response")
-                }
-            )
+                )
+                conversationRepository.saveMessage(assistantMsg)
+                Result.Success(assistantMsg)
+            } else {
+                Result.Error(lastError ?: Exception("Unknown generation error"), "Failed to generate response")
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send message", e)
             Result.Error(e, "Failed to process message: ${e.message}")
@@ -241,4 +242,3 @@ sealed class SendMessageResult {
         val retrievedContext: List<RetrievedContext>
     ) : SendMessageResult()
 }
-

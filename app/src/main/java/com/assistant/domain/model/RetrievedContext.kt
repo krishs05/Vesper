@@ -17,6 +17,7 @@ enum class ContextSource {
     CALENDAR,
     CONTACTS,
     NOTES,
+    DOCUMENT,
     APP_USAGE,
     CONVERSATION_HISTORY
 }

@@ -50,12 +50,12 @@ static jlong g_next_handle = 1;
 extern "C" {
 
 JNIEXPORT jint JNICALL
-Java_com_assistant_data_ai_LlamaInference_getCpuCoreCount(JNIEnv* env, jobject thiz) {
+Java_com_assistant_data_ai_LlamaInference_nativeGetCpuCoreCount(JNIEnv* env, jobject thiz) {
     return get_cpu_core_count();
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_assistant_data_ai_LlamaInference_loadModel(
+Java_com_assistant_data_ai_LlamaInference_nativeLoadModel(
     JNIEnv* env,
     jobject thiz,
     jstring model_path,
@@ -142,7 +142,7 @@ Java_com_assistant_data_ai_LlamaInference_loadModel(
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_assistant_data_ai_LlamaInference_generate(
+Java_com_assistant_data_ai_LlamaInference_nativeGenerate(
     JNIEnv* env,
     jobject thiz,
     jstring prompt,
@@ -265,7 +265,7 @@ Java_com_assistant_data_ai_LlamaInference_generate(
 }
 
 JNIEXPORT void JNICALL
-Java_com_assistant_data_ai_LlamaInference_generateStream(
+Java_com_assistant_data_ai_LlamaInference_nativeGenerateStream(
     JNIEnv* env,
     jobject thiz,
     jstring prompt,
@@ -410,7 +410,7 @@ Java_com_assistant_data_ai_LlamaInference_generateStream(
 }
 
 JNIEXPORT void JNICALL
-Java_com_assistant_data_ai_LlamaInference_stopGeneration(JNIEnv* env, jobject thiz) {
+Java_com_assistant_data_ai_LlamaInference_nativeStopGeneration(JNIEnv* env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID field = env->GetFieldID(cls, "nativeHandle", "J");
     jlong handle = env->GetLongField(thiz, field);
@@ -422,7 +422,7 @@ Java_com_assistant_data_ai_LlamaInference_stopGeneration(JNIEnv* env, jobject th
 }
 
 JNIEXPORT jint JNICALL
-Java_com_assistant_data_ai_LlamaInference_tokenize(
+Java_com_assistant_data_ai_LlamaInference_nativeTokenize(
     JNIEnv* env,
     jobject thiz,
     jstring text
@@ -452,7 +452,7 @@ Java_com_assistant_data_ai_LlamaInference_tokenize(
 }
 
 JNIEXPORT void JNICALL
-Java_com_assistant_data_ai_LlamaInference_release(JNIEnv* env, jobject thiz) {
+Java_com_assistant_data_ai_LlamaInference_nativeRelease(JNIEnv* env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID field = env->GetFieldID(cls, "nativeHandle", "J");
     jlong handle = env->GetLongField(thiz, field);
@@ -486,12 +486,12 @@ Java_com_assistant_data_ai_LlamaInference_release(JNIEnv* env, jobject thiz) {
 extern "C" {
 
 JNIEXPORT jint JNICALL
-Java_com_assistant_data_ai_LlamaInference_getCpuCoreCount(JNIEnv* env, jobject thiz) {
+Java_com_assistant_data_ai_LlamaInference_nativeGetCpuCoreCount(JNIEnv* env, jobject thiz) {
     return get_cpu_core_count();
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_assistant_data_ai_LlamaInference_loadModel(
+Java_com_assistant_data_ai_LlamaInference_nativeLoadModel(
     JNIEnv* env, jobject thiz, jstring model_path,
     jint n_ctx, jint n_threads, jint n_gpu_layers
 ) {
@@ -501,7 +501,7 @@ Java_com_assistant_data_ai_LlamaInference_loadModel(
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_assistant_data_ai_LlamaInference_generate(
+Java_com_assistant_data_ai_LlamaInference_nativeGenerate(
     JNIEnv* env, jobject thiz, jstring prompt,
     jint n_predict, jfloat temperature,
     jint top_k, jfloat top_p, jfloat repeat_penalty
@@ -510,7 +510,7 @@ Java_com_assistant_data_ai_LlamaInference_generate(
 }
 
 JNIEXPORT void JNICALL
-Java_com_assistant_data_ai_LlamaInference_generateStream(
+Java_com_assistant_data_ai_LlamaInference_nativeGenerateStream(
     JNIEnv* env, jobject thiz, jstring prompt,
     jint n_predict, jfloat temperature,
     jint top_k, jfloat top_p, jfloat repeat_penalty,
@@ -520,15 +520,15 @@ Java_com_assistant_data_ai_LlamaInference_generateStream(
 }
 
 JNIEXPORT void JNICALL
-Java_com_assistant_data_ai_LlamaInference_stopGeneration(JNIEnv* env, jobject thiz) {}
+Java_com_assistant_data_ai_LlamaInference_nativeStopGeneration(JNIEnv* env, jobject thiz) {}
 
 JNIEXPORT jint JNICALL
-Java_com_assistant_data_ai_LlamaInference_tokenize(JNIEnv* env, jobject thiz, jstring text) {
+Java_com_assistant_data_ai_LlamaInference_nativeTokenize(JNIEnv* env, jobject thiz, jstring text) {
     return 0;
 }
 
 JNIEXPORT void JNICALL
-Java_com_assistant_data_ai_LlamaInference_release(JNIEnv* env, jobject thiz) {}
+Java_com_assistant_data_ai_LlamaInference_nativeRelease(JNIEnv* env, jobject thiz) {}
 
 } // extern "C"
 

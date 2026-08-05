@@ -37,11 +37,19 @@ fun NavGraph(startDestination: String = NavRoute.Onboarding.path) {
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToModelManagement = {
                     navController.navigate(NavRoute.ModelManagement.path)
+                },
+                onNavigateToApiSettings = {
+                    navController.navigate(NavRoute.ApiSettings.path)
                 }
             )
         }
         composable(NavRoute.ModelManagement.path) {
             ModelManagementScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+        composable(NavRoute.ApiSettings.path) {
+            com.assistant.presentation.settings.ApiSettingsScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }

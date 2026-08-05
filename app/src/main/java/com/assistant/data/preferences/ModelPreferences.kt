@@ -22,8 +22,13 @@ class ModelPreferences @Inject constructor(
     companion object {
         val THREAD_COUNT = intPreferencesKey("thread_count")
         val CONTEXT_LENGTH = intPreferencesKey("context_length")
-        val DEFAULT_THREAD_COUNT = 1
+        val GPU_LAYERS = intPreferencesKey("gpu_layers")
+        val ACTIVE_PERSONA_ID = stringPreferencesKey("active_persona_id")
+        val LAST_LOADED_MODEL_FILENAME = stringPreferencesKey("last_loaded_model_filename")
+        val DEFAULT_THREAD_COUNT = 4
         val DEFAULT_CONTEXT_LENGTH = 2048
+        val DEFAULT_GPU_LAYERS = 0
+        val DEFAULT_PERSONA_ID = "default"
     }
 
     val threadCount: Flow<Int> = context.dataStore.data
@@ -34,6 +39,21 @@ class ModelPreferences @Inject constructor(
     val contextLength: Flow<Int> = context.dataStore.data
         .map { preferences ->
             preferences[CONTEXT_LENGTH] ?: DEFAULT_CONTEXT_LENGTH
+        }
+
+    val gpuLayers: Flow<Int> = context.dataStore.data
+        .map { preferences ->
+            preferences[GPU_LAYERS] ?: DEFAULT_GPU_LAYERS
+        }
+
+    val activePersonaId: Flow<String> = context.dataStore.data
+        .map { preferences ->
+            preferences[ACTIVE_PERSONA_ID] ?: DEFAULT_PERSONA_ID
+        }
+
+    val lastLoadedModelFilename: Flow<String?> = context.dataStore.data
+        .map { preferences ->
+            preferences[LAST_LOADED_MODEL_FILENAME]
         }
 
     suspend fun setThreadCount(count: Int) {
@@ -47,4 +67,27 @@ class ModelPreferences @Inject constructor(
             preferences[CONTEXT_LENGTH] = length
         }
     }
+
+    suspend fun setGpuLayers(count: Int) {
+        context.dataStore.edit { preferences ->
+            preferences[GPU_LAYERS] = count
+        }
+    }
+
+    suspend fun setPersonaId(personaId: String) {
+        context.dataStore.edit { preferences ->
+            preferences[ACTIVE_PERSONA_ID] = personaId
+        }
+    }
+
+    suspend fun setLastLoadedModelFilename(filename: String?) {
+        context.dataStore.edit { preferences ->
+            if (filename == null) {
+                preferences.remove(LAST_LOADED_MODEL_FILENAME)
+            } else {
+                preferences[LAST_LOADED_MODEL_FILENAME] = filename
+            }
+        }
+    }
 }
+
